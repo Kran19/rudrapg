@@ -75,7 +75,6 @@ class Student extends Model
         if (in_array(strtoupper($this->deposit_status ?? ''), ['PAID', 'VERIFIED'])) {
             return 0.0;
         }
-        return (float) ($this->rent_balance_due ?? 0);
         if ((float)($this->deposit_balance_due ?? 0) > 0) {
             return (float) $this->deposit_balance_due;
         }

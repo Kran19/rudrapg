@@ -16,6 +16,7 @@ use App\Models\RoomAllocation;
 use App\Models\Student;
 use App\Models\StudentDocument;
 use App\Models\PasswordResetRequest;
+use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -75,7 +76,7 @@ class SubAdminController extends Controller
             }
         }
 
-        return Branch::first();
+        return null;
     }
 
     protected function getAuthorizedBranchIds(): array
@@ -88,8 +89,57 @@ class SubAdminController extends Controller
             return Branch::pluck('id')->toArray();
         }
 
+        $branchIds = $user->branches()->pluck('branches.id')->toArray();
+        if (!empty($branchIds)) {
+            return $branchIds;
+        }
+
         $activeBranch = $this->getActiveBranch();
         return $activeBranch ? [$activeBranch->id] : [];
+    }
+
+    protected function storedFileExists(?string $path): bool
+    {
+        if (!$path) return false;
+        if (str_contains($path, 'Exception') || str_contains($path, 'Error') || str_contains($path, 'Failed') || str_contains($path, 'DioException')) return false;
+        if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://')) return true;
+        $cleanPath = ltrim(str_replace('storage/', '', $path), '/');
+        if ($cleanPath === '' || str_contains($cleanPath, '..')) return false;
+        return \Illuminate\Support\Facades\Storage::disk('local')->exists($cleanPath)
+            || \Illuminate\Support\Facades\Storage::disk('public')->exists($cleanPath);
+    }
+
+    protected function formatDocumentUrl(?StudentDocument $doc): ?string
+    {
+        if (!$doc || !$this->storedFileExists($doc->file_path)) {
+            return null;
+        }
+        if (str_starts_with($doc->file_path, 'http://') || str_starts_with($doc->file_path, 'https://')) {
+            return $doc->file_path;
+        }
+        return route('sub_admin.documents.view', ['id' => $doc->id]);
+    }
+
+    protected function formatPaymentProofUrl(?PaymentProof $proof): ?string
+    {
+        if (!$proof || !$this->storedFileExists($proof->screenshot_path)) {
+            return null;
+        }
+        if (str_starts_with($proof->screenshot_path, 'http://') || str_starts_with($proof->screenshot_path, 'https://')) {
+            return $proof->screenshot_path;
+        }
+        return route('sub_admin.payment_proofs.view', ['id' => $proof->id]);
+    }
+
+    protected function formatMeterReadingUrl(?ElectricityReading $reading): ?string
+    {
+        if (!$reading || !$this->storedFileExists($reading->meter_photo_path)) {
+            return null;
+        }
+        if (str_starts_with($reading->meter_photo_path, 'http://') || str_starts_with($reading->meter_photo_path, 'https://')) {
+            return $reading->meter_photo_path;
+        }
+        return route('sub_admin.meter_photos.view', ['id' => $reading->id]);
     }
 
     protected function formatStorageUrl(?string $path): ?string
@@ -313,13 +363,13 @@ class SubAdminController extends Controller
                     'is_bed_assigned' => $isBedAssigned,
                     'is_payment_submitted' => $isPaymentSubmitted,
                     'is_payment_done' => $isPaymentDone,
-                    'profile_photo' => $formatUrl($profilePhotoDoc?->file_path),
-                    'aadhaar_front' => $formatUrl($aadhaarFrontDoc?->file_path),
-                    'aadhaar_back' => $formatUrl($aadhaarBackDoc?->file_path),
-                    'pan_card' => $formatUrl($panCardDoc?->file_path),
-                    'initial_meter_photo' => $formatUrl($meterPhotoDoc?->file_path ?? $student?->initial_meter_photo),
+                    'profile_photo' => $this->formatDocumentUrl($profilePhotoDoc),
+                    'aadhaar_front' => $this->formatDocumentUrl($aadhaarFrontDoc),
+                    'aadhaar_back' => $this->formatDocumentUrl($aadhaarBackDoc),
+                    'pan_card' => $this->formatDocumentUrl($panCardDoc),
+                    'initial_meter_photo' => $this->formatDocumentUrl($meterPhotoDoc),
                     'initial_meter_reading' => $student ? (float)($student->initial_meter_reading ?? 0) : 0,
-                    'payment_proof' => $formatUrl($paymentProof?->screenshot_path),
+                    'payment_proof' => $this->formatPaymentProofUrl($paymentProof),
                     'payment_utr' => $paymentProof?->utr_number,
                     'payment_status' => $latestPayment ? $latestPayment->status : ($paymentProof ? 'UPLOADED' : 'PENDING_UPLOAD'),
                 ];
@@ -620,9 +670,8 @@ class SubAdminController extends Controller
                 $payment = Payment::create([
                     'student_id' => $student->id,
                     'branch_id' => $student->branch_id,
-                    'tx_reference' => 'PAY-'.date('Y').'-'.rand(1000, 9999),
+                    'tx_reference' => 'PAY-'.date('Y').'-'.random_int(1000, 9999),
                     'payment_type' => 'RENT_AND_DEPOSIT',
-                    'amount' => ($bed ? ($bed->monthly_rent + $bed->security_deposit) : 16500.00),
                     'amount' => $initAmount,
                     'total_due' => $initAmount,
                     'remaining_amount' => 0,
@@ -728,21 +777,11 @@ class SubAdminController extends Controller
 
                 $isOccupied = ($student !== null);
 
-                // Extract profile photo url
+                // Extract profile photo url (authenticated route)
                 $photoUrl = null;
                 if ($student && $student->documents) {
                     $profileDoc = $student->documents->firstWhere('doc_type', 'PROFILE_PHOTO');
-                    if ($profileDoc && $profileDoc->file_path) {
-                        $path = $profileDoc->file_path;
-                        if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://')) {
-                            $photoUrl = $path;
-                        } else {
-                            $clean = ltrim(str_replace('storage/', '', $path), '/');
-                            $photoUrl = \Illuminate\Support\Facades\Storage::disk('public')->exists($clean)
-                                ? asset('storage/' . $clean)
-                                : asset($path);
-                        }
-                    }
+                    $photoUrl = $this->formatDocumentUrl($profileDoc);
                 }
 
                 $joiningDateFormatted = 'N/A';
@@ -960,7 +999,7 @@ class SubAdminController extends Controller
                     'payment_mode' => $payment->payment_mode ?? 'UPI Transfer',
                     'utr' => $payment->proof ? $payment->proof->utr_number : 'N/A',
                     'proof_id' => $payment->proof?->id,
-                    'proof_url' => $payment->proof ? $formatUrl($payment->proof->screenshot_path) : null,
+                    'proof_url' => $this->formatPaymentProofUrl($payment->proof),
                 ];
             });
 
@@ -1013,6 +1052,9 @@ class SubAdminController extends Controller
         ]);
 
         $student = Student::with(['room', 'bed'])->findOrFail($validated['student_id']);
+        if (!in_array($student->branch_id, $this->getAuthorizedBranchIds())) {
+            return response()->json(['status' => 'error', 'message' => 'Unauthorized action: You do not have permission to record payments for this branch.'], 403);
+        }
         $amountPaid = (float) $validated['amount'];
 
         // Determine total expected bill/due
@@ -1180,6 +1222,9 @@ class SubAdminController extends Controller
     public function updatePayment(Request $request, $id)
     {
         $payment = Payment::findOrFail($id);
+        if (!in_array($payment->branch_id, $this->getAuthorizedBranchIds())) {
+            return response()->json(['status' => 'error', 'message' => 'Unauthorized action: You do not have permission to edit payments for this branch.'], 403);
+        }
 
         $validated = $request->validate([
             'amount' => ['required', 'numeric', 'min:0'],
@@ -1279,14 +1324,14 @@ class SubAdminController extends Controller
             })
             ->latest('id')
             ->get()
-            ->map(function ($reading) use ($formatUrl) {
-                $photo = $formatUrl($reading->meter_photo_path);
+            ->map(function ($reading) {
+                $photo = $this->formatMeterReadingUrl($reading);
                 if (!$photo) {
                     $photo = 'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?auto=format&fit=crop&w=600&q=80';
                 }
 
                 $initialDoc = $reading->student?->documents?->firstWhere('doc_type', 'INITIAL_METER_PHOTO');
-                $initialPhoto = $formatUrl($initialDoc?->file_path ?? $reading->student?->initial_meter_photo);
+                $initialPhoto = $this->formatDocumentUrl($initialDoc);
 
                 return [
                     'id' => $reading->id,
@@ -1404,10 +1449,13 @@ class SubAdminController extends Controller
         ]);
 
         $student = Student::with(['room', 'branch'])->findOrFail($validated['student_id']);
+        if (!in_array($student->branch_id, $this->getAuthorizedBranchIds())) {
+            return response()->json(['status' => 'error', 'message' => 'Unauthorized action: You do not have permission to record readings for this branch.'], 403);
+        }
         
         $meterPhotoPath = null;
         if ($request->hasFile('meter_photo')) {
-            $meterPhotoPath = $request->file('meter_photo')->store('uploads/meter', 'public');
+            $meterPhotoPath = $request->file('meter_photo')->store('uploads/meter', 'local');
         }
 
         $lastReading = ElectricityReading::where(function ($q) use ($student) {
@@ -1506,6 +1554,9 @@ class SubAdminController extends Controller
     public function updateElectricityReading(Request $request, $id)
     {
         $reading = ElectricityReading::findOrFail($id);
+        if (!in_array($reading->branch_id, $this->getAuthorizedBranchIds())) {
+            return response()->json(['status' => 'error', 'message' => 'Unauthorized action: You do not have permission to edit readings for this branch.'], 403);
+        }
 
         $validated = $request->validate([
             'previous_reading' => ['required', 'numeric', 'min:0'],
@@ -1588,7 +1639,7 @@ class SubAdminController extends Controller
         if ($lastReading) {
             $previousReading = (float)$lastReading->current_reading;
             $baselineSource = 'Previous Reading (' . $lastReading->reading_month . ')';
-            $baselinePhotoUrl = $this->formatStorageUrl($lastReading->meter_photo_path);
+            $baselinePhotoUrl = $this->formatMeterReadingUrl($lastReading);
         } else {
             // Check student initial move-in meter readings for this room
             $baselineStudent = Student::with(['documents'])
@@ -1603,7 +1654,7 @@ class SubAdminController extends Controller
             if ($baselineStudent) {
                 $previousReading = (float)($baselineStudent->initial_meter_reading ?? 0);
                 $doc = $baselineStudent->documents->firstWhere('doc_type', 'INITIAL_METER_PHOTO');
-                $baselinePhotoUrl = $this->formatStorageUrl($doc?->file_path ?? $baselineStudent->initial_meter_photo);
+                $baselinePhotoUrl = $this->formatDocumentUrl($doc);
                 $baselineSource = 'Move-In Baseline by ' . ($baselineStudent->full_name ?: 'Resident');
             } else {
                 $previousReading = 0.0;
@@ -1644,7 +1695,7 @@ class SubAdminController extends Controller
                 'current_reading' => $currentMonthReading ? (float)$currentMonthReading->current_reading : null,
                 'units_consumed' => $currentMonthReading ? (float)$currentMonthReading->units_consumed : null,
                 'total_bill' => $currentMonthReading ? (float)$currentMonthReading->total_amount : null,
-                'meter_photo_url' => $currentMonthReading ? $this->formatStorageUrl($currentMonthReading->meter_photo_path) : null,
+                'meter_photo_url' => $currentMonthReading ? $this->formatMeterReadingUrl($currentMonthReading) : null,
                 'baseline_photo_url' => $baselinePhotoUrl,
                 'baseline_source' => $baselineSource,
                 'has_saved_reading' => $currentMonthReading !== null,
@@ -1983,7 +2034,7 @@ class SubAdminController extends Controller
         DB::transaction(function () use ($room, $request, $validated, &$createdPayments) {
             $meterPhotoPath = null;
             if ($request->hasFile('meter_photo')) {
-                $meterPhotoPath = $request->file('meter_photo')->store('uploads/meter', 'public');
+                $meterPhotoPath = $request->file('meter_photo')->store('uploads/meter', 'local');
             }
 
             $primaryStudentId = !empty($validated['splits']) ? $validated['splits'][0]['student_id'] : null;
@@ -2019,7 +2070,7 @@ class SubAdminController extends Controller
                 $amount = (float)$split['amount'];
                 if ($amount <= 0) continue;
 
-                $student = Student::find($split['student_id']);
+                $student = Student::where('branch_id', $room->branch_id)->find($split['student_id']);
                 if (!$student) continue;
 
                 $daysActive = $split['days_active'] ?? 30;
@@ -2211,6 +2262,9 @@ class SubAdminController extends Controller
     public function destroyPayment($id)
     {
         $payment = Payment::findOrFail($id);
+        if (!in_array($payment->branch_id, $this->getAuthorizedBranchIds())) {
+            return response()->json(['status' => 'error', 'message' => 'Unauthorized action: You do not have permission to delete payments for this branch.'], 403);
+        }
         $payment->delete();
 
         AuditLog::create([
@@ -2347,12 +2401,17 @@ class SubAdminController extends Controller
             abort(403, 'Unauthorized access to document.');
         }
 
-        $cleanPath = ltrim(str_replace('storage/', '', $doc->file_path), '/');
-        if (\Illuminate\Support\Facades\Storage::disk('public')->exists($cleanPath)) {
-            return \Illuminate\Support\Facades\Storage::disk('public')->response($cleanPath);
+        $cleanPath = ltrim(str_replace('storage/', '', (string) $doc->file_path), '/');
+        if ($cleanPath === '' || str_contains($cleanPath, '..') || !str_starts_with($cleanPath, 'uploads/')) {
+            abort(400, 'Invalid document path.');
         }
+
+        $headers = ['Cache-Control' => 'private, no-store, max-age=0'];
         if (\Illuminate\Support\Facades\Storage::disk('local')->exists($cleanPath)) {
-            return \Illuminate\Support\Facades\Storage::disk('local')->response($cleanPath);
+            return \Illuminate\Support\Facades\Storage::disk('local')->response($cleanPath, null, $headers);
+        }
+        if (\Illuminate\Support\Facades\Storage::disk('public')->exists($cleanPath)) {
+            return \Illuminate\Support\Facades\Storage::disk('public')->response($cleanPath, null, $headers);
         }
 
         abort(404, 'Document file not found.');
@@ -2366,21 +2425,43 @@ class SubAdminController extends Controller
             abort(403, 'Unauthorized access to payment proof.');
         }
 
-        $cleanPath = ltrim(str_replace('storage/', '', $proof->screenshot_path), '/');
-        if (\Illuminate\Support\Facades\Storage::disk('public')->exists($cleanPath)) {
-            return \Illuminate\Support\Facades\Storage::disk('public')->response($cleanPath);
+        $cleanPath = ltrim(str_replace('storage/', '', (string) $proof->screenshot_path), '/');
+        if ($cleanPath === '' || str_contains($cleanPath, '..') || !str_starts_with($cleanPath, 'uploads/')) {
+            abort(400, 'Invalid payment proof path.');
         }
+
+        $headers = ['Cache-Control' => 'private, no-store, max-age=0'];
         if (\Illuminate\Support\Facades\Storage::disk('local')->exists($cleanPath)) {
-            return \Illuminate\Support\Facades\Storage::disk('local')->response($cleanPath);
+            return \Illuminate\Support\Facades\Storage::disk('local')->response($cleanPath, null, $headers);
         }
-        if (file_exists(public_path('storage/' . $cleanPath))) {
-            return response()->file(public_path('storage/' . $cleanPath));
-        }
-        if (file_exists(storage_path('app/public/' . $cleanPath))) {
-            return response()->file(storage_path('app/public/' . $cleanPath));
+        if (\Illuminate\Support\Facades\Storage::disk('public')->exists($cleanPath)) {
+            return \Illuminate\Support\Facades\Storage::disk('public')->response($cleanPath, null, $headers);
         }
 
         abort(404, 'Payment proof file not found.');
+    }
+
+    public function viewMeterPhoto($id)
+    {
+        $reading = ElectricityReading::findOrFail($id);
+        if (!in_array($reading->branch_id, $this->getAuthorizedBranchIds())) {
+            abort(403, 'Unauthorized access to meter photo.');
+        }
+
+        $cleanPath = ltrim(str_replace('storage/', '', (string) $reading->meter_photo_path), '/');
+        if ($cleanPath === '' || str_contains($cleanPath, '..') || !str_starts_with($cleanPath, 'uploads/')) {
+            abort(400, 'Invalid meter photo path.');
+        }
+
+        $headers = ['Cache-Control' => 'private, no-store, max-age=0'];
+        if (\Illuminate\Support\Facades\Storage::disk('local')->exists($cleanPath)) {
+            return \Illuminate\Support\Facades\Storage::disk('local')->response($cleanPath, null, $headers);
+        }
+        if (\Illuminate\Support\Facades\Storage::disk('public')->exists($cleanPath)) {
+            return \Illuminate\Support\Facades\Storage::disk('public')->response($cleanPath, null, $headers);
+        }
+
+        abort(404, 'Meter photo file not found.');
     }
 
     public function passwordRequests(Request $request)
@@ -2474,15 +2555,17 @@ class SubAdminController extends Controller
         $last10 = $student->phone ? substr(preg_replace('/[^0-9]/', '', $student->phone), -10) : null;
 
         $matchingUsers = collect();
-        if ($student->user) {
+        if ($student->user && $student->user->role === 'STUDENT') {
             $matchingUsers->push($student->user);
         }
         if ($last10) {
-            $byPhone = User::whereRaw('SUBSTR(REPLACE(REPLACE(REPLACE(phone, "+", ""), " ", ""), "-", ""), -10) = ?', [$last10])->get();
+            $byPhone = User::where('role', 'STUDENT')
+                ->whereRaw('SUBSTR(REPLACE(REPLACE(REPLACE(phone, "+", ""), " ", ""), "-", ""), -10) = ?', [$last10])
+                ->get();
             $matchingUsers = $matchingUsers->merge($byPhone);
         }
         if ($student->email) {
-            $byEmail = User::where('email', $student->email)->get();
+            $byEmail = User::where('role', 'STUDENT')->where('email', $student->email)->get();
             $matchingUsers = $matchingUsers->merge($byEmail);
         }
         $matchingUsers = $matchingUsers->unique('id');
@@ -2615,7 +2698,7 @@ class SubAdminController extends Controller
             if ($alloc = $student->roomAllocations()->where('status', 'ACTIVE')->first()) {
                 $allocUpdate = [];
                 if ($request->filled('monthly_rent')) {
-                    $allocUpdate['agreed_rent'] = (float)$request->input('monthly_rent');
+                    $allocUpdate['monthly_rent'] = (float)$request->input('monthly_rent');
                 }
                 if ($request->filled('security_deposit')) {
                     $allocUpdate['security_deposit'] = (float)$request->input('security_deposit');
@@ -2735,10 +2818,10 @@ class SubAdminController extends Controller
                 'pan_number' => $student->pan_number ?? 'N/A',
                 'rent_balance_due' => (float)($student->rent_balance_due ?? 0),
                 'deposit_balance_due' => (float)($student->deposit_balance_due ?? 0),
-                'profile_photo' => $this->formatStorageUrl($profilePhotoDoc?->file_path) ?? 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=400',
-                'aadhaar_front' => $this->formatStorageUrl($aadhaarFrontDoc?->file_path),
-                'aadhaar_back' => $this->formatStorageUrl($aadhaarBackDoc?->file_path),
-                'pan_card' => $this->formatStorageUrl($panCardDoc?->file_path),
+                'profile_photo' => $this->formatDocumentUrl($profilePhotoDoc) ?? 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=400',
+                'aadhaar_front' => $this->formatDocumentUrl($aadhaarFrontDoc),
+                'aadhaar_back' => $this->formatDocumentUrl($aadhaarBackDoc),
+                'pan_card' => $this->formatDocumentUrl($panCardDoc),
                 'is_deleted' => $student->trashed(),
             ];
         });

@@ -27,14 +27,26 @@ class SubAdminService
             ->get();
     }
 
+    protected function assertBranchAuthorized(User $subAdmin, int $branchId): void
+    {
+        if ($subAdmin->isSuperAdmin()) {
+            return;
+        }
+        $branchIds = $subAdmin->branches()->pluck('branches.id')->toArray();
+        if (! in_array($branchId, $branchIds, true)) {
+            abort(403, 'Unauthorized action: Record does not belong to your assigned branch.');
+        }
+    }
+
     public function approveRegistration(int $requestId, array $data, User $subAdmin): Student
     {
         return DB::transaction(function () use ($requestId, $data, $subAdmin) {
             $req = RegistrationRequest::findOrFail($requestId);
+            $this->assertBranchAuthorized($subAdmin, (int) $req->branch_id);
             $student = $req->student;
 
-            $room = Room::findOrFail($data['room_id']);
-            $bed = Bed::findOrFail($data['bed_id']);
+            $room = Room::where('branch_id', $req->branch_id)->findOrFail($data['room_id']);
+            $bed = Bed::where('room_id', $room->id)->findOrFail($data['bed_id']);
 
             // Allocate Bed
             $bed->update(['status' => 'OCCUPIED']);
@@ -86,6 +98,7 @@ class SubAdminService
     {
         return DB::transaction(function () use ($requestId, $reason, $subAdmin) {
             $req = RegistrationRequest::findOrFail($requestId);
+            $this->assertBranchAuthorized($subAdmin, (int) $req->branch_id);
             $student = $req->student;
 
             $student->update(['status' => 'REJECTED']);
@@ -124,6 +137,7 @@ class SubAdminService
     public function verifyPayment(int $paymentId, User $subAdmin): Payment
     {
         $payment = Payment::findOrFail($paymentId);
+        $this->assertBranchAuthorized($subAdmin, (int) $payment->branch_id);
         $payment->update(['status' => 'VERIFIED', 'paid_at' => now()]);
 
         if ($payment->proof) {
@@ -136,6 +150,7 @@ class SubAdminService
     public function auditElectricity(int $readingId, User $subAdmin): ElectricityReading
     {
         $reading = ElectricityReading::findOrFail($readingId);
+        $this->assertBranchAuthorized($subAdmin, (int) $reading->branch_id);
         $reading->update(['status' => 'APPROVED', 'audited_by' => $subAdmin->id]);
 
         return $reading;
@@ -144,6 +159,7 @@ class SubAdminService
     public function resolveComplaint(int $complaintId, User $subAdmin): Complaint
     {
         $complaint = Complaint::findOrFail($complaintId);
+        $this->assertBranchAuthorized($subAdmin, (int) $complaint->branch_id);
         $complaint->update(['status' => 'RESOLVED', 'resolved_by' => $subAdmin->id, 'resolved_at' => now()]);
 
         return $complaint;

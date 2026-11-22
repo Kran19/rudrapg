@@ -81,11 +81,13 @@ final apiClientProvider = Provider<Dio>((ref) {
     }
   ));
 
-  // Logging Interceptor for easier debugging
-  dio.interceptors.add(LogInterceptor(
-    requestBody: true,
-    responseBody: true,
-  ));
+  // Logging Interceptor strictly in debug builds (never log credentials/PII in release)
+  if (kDebugMode) {
+    dio.interceptors.add(LogInterceptor(
+      requestBody: true,
+      responseBody: true,
+    ));
+  }
 
   return dio;
 });

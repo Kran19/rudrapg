@@ -8,6 +8,7 @@ use App\Models\Branch;
 use App\Models\Complaint;
 use App\Models\ElectricityReading;
 use App\Models\Payment;
+use App\Models\PaymentProof;
 use App\Models\RegistrationRequest;
 use App\Models\Room;
 use App\Models\Student;
@@ -583,7 +584,7 @@ class SuperAdminController extends Controller
     public function updateSubAdmin(Request $request, $id)
     {
         try {
-            $user = User::findOrFail($id);
+            $user = User::where('role', 'SUB_ADMIN')->findOrFail($id);
 
             $validated = $request->validate([
                 'name' => ['required', 'string', 'max:255'],
@@ -655,7 +656,7 @@ class SuperAdminController extends Controller
 
     public function toggleSubAdminStatus(Request $request, $id)
     {
-        $user = User::findOrFail($id);
+        $user = User::where('role', 'SUB_ADMIN')->findOrFail($id);
         $newStatus = $user->status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
         
         $user->update(['status' => $newStatus]);
@@ -677,7 +678,7 @@ class SuperAdminController extends Controller
 
     public function destroySubAdmin($id)
     {
-        $user = User::findOrFail($id);
+        $user = User::where('role', 'SUB_ADMIN')->findOrFail($id);
         
         DB::transaction(function () use ($user) {
             $user->branches()->detach();
@@ -743,18 +744,7 @@ class SuperAdminController extends Controller
 
                     if ($student) {
                         $profileDoc = $student->documents ? $student->documents->firstWhere('doc_type', 'PROFILE_PHOTO') : null;
-                        $photoUrl = null;
-                        if ($profileDoc && $profileDoc->file_path) {
-                            $path = $profileDoc->file_path;
-                            if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://')) {
-                                $photoUrl = $path;
-                            } else {
-                                $clean = ltrim(str_replace('storage/', '', $path), '/');
-                                $photoUrl = \Illuminate\Support\Facades\Storage::disk('public')->exists($clean)
-                                    ? asset('storage/' . $clean)
-                                    : asset($path);
-                            }
-                        }
+                        $photoUrl = $this->formatDocumentUrl($profileDoc);
 
                         $joiningDateFormatted = 'N/A';
                         if ($student->joining_date) {
@@ -985,10 +975,10 @@ class SuperAdminController extends Controller
                 'monthly_rent' => (float)($student->bed?->monthly_rent ?? 0),
                 'security_deposit' => (float)($student->bed?->security_deposit ?? 0),
                 'status' => $student->status ?? 'PENDING',
-                'profile_photo' => $formatUrl($profilePhotoDoc?->file_path, 'PROFILE_PHOTO'),
-                'aadhaar_front' => $formatUrl($aadhaarFrontDoc?->file_path, 'AADHAAR_FRONT'),
-                'aadhaar_back' => $formatUrl($aadhaarBackDoc?->file_path, 'AADHAAR_BACK'),
-                'pan_card' => $formatUrl($panCardDoc?->file_path, 'PAN_CARD'),
+                'profile_photo' => $this->formatDocumentUrl($profilePhotoDoc, 'PROFILE_PHOTO'),
+                'aadhaar_front' => $this->formatDocumentUrl($aadhaarFrontDoc, 'AADHAAR_FRONT'),
+                'aadhaar_back' => $this->formatDocumentUrl($aadhaarBackDoc, 'AADHAAR_BACK'),
+                'pan_card' => $this->formatDocumentUrl($panCardDoc, 'PAN_CARD'),
                 'db_id' => $student->id,
                 'branch_id' => $student->branch_id,
                 'raw_joining_date' => $student->joining_date ? $student->joining_date->format('Y-m-d') : '',
@@ -1049,7 +1039,7 @@ class SuperAdminController extends Controller
             if ($alloc = $student->roomAllocations()->where('status', 'ACTIVE')->first()) {
                 $allocUpdate = [];
                 if ($request->filled('monthly_rent')) {
-                    $allocUpdate['agreed_rent'] = (float)$request->input('monthly_rent');
+                    $allocUpdate['monthly_rent'] = (float)$request->input('monthly_rent');
                 }
                 if ($request->filled('security_deposit')) {
                     $allocUpdate['security_deposit'] = (float)$request->input('security_deposit');
@@ -1176,7 +1166,7 @@ class SuperAdminController extends Controller
                 'payment_mode' => $payment->payment_mode ?? 'UPI',
                 'utr' => $payment->payment_mode === 'CASH' ? 'N/A' : ($payment->proof ? $payment->proof->utr_number : 'N/A'),
                 'proof_id' => $payment->proof?->id,
-                'proof_image' => $payment->proof ? $formatUrl($payment->proof->screenshot_path) : null,
+                'proof_image' => $this->formatPaymentProofUrl($payment->proof),
                 'date' => $payment->payment_date ? \Carbon\Carbon::parse($payment->payment_date)->format('d M Y') : 'N/A',
                 'raw_date' => $payment->payment_date ? \Carbon\Carbon::parse($payment->payment_date)->format('Y-m-d') : '',
                 'status' => $payment->status,
@@ -1404,15 +1394,17 @@ class SuperAdminController extends Controller
         $last10 = $student->phone ? substr(preg_replace('/[^0-9]/', '', $student->phone), -10) : null;
 
         $matchingUsers = collect();
-        if ($student->user) {
+        if ($student->user && $student->user->role === 'STUDENT') {
             $matchingUsers->push($student->user);
         }
         if ($last10) {
-            $byPhone = User::whereRaw('SUBSTR(REPLACE(REPLACE(REPLACE(phone, "+", ""), " ", ""), "-", ""), -10) = ?', [$last10])->get();
+            $byPhone = User::where('role', 'STUDENT')
+                ->whereRaw('SUBSTR(REPLACE(REPLACE(REPLACE(phone, "+", ""), " ", ""), "-", ""), -10) = ?', [$last10])
+                ->get();
             $matchingUsers = $matchingUsers->merge($byPhone);
         }
         if ($student->email) {
-            $byEmail = User::where('email', $student->email)->get();
+            $byEmail = User::where('role', 'STUDENT')->where('email', $student->email)->get();
             $matchingUsers = $matchingUsers->merge($byEmail);
         }
         $matchingUsers = $matchingUsers->unique('id');
@@ -1499,6 +1491,47 @@ class SuperAdminController extends Controller
         return back()->with('success', "Password for {$user->name} ({$user->phone}) has been updated to: {$validated['new_password']}");
     }
 
+    protected function storedFileExists(?string $path): bool
+    {
+        if (!$path || str_contains($path, 'Exception') || str_contains($path, 'Error') || str_contains($path, 'Failed') || str_contains($path, 'DioException')) {
+            return false;
+        }
+        if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://')) {
+            return true;
+        }
+        $cleanPath = ltrim(str_replace('storage/', '', $path), '/');
+        if ($cleanPath === '' || str_contains($cleanPath, '..')) {
+            return false;
+        }
+        return \Illuminate\Support\Facades\Storage::disk('local')->exists($cleanPath)
+            || \Illuminate\Support\Facades\Storage::disk('public')->exists($cleanPath);
+    }
+
+    protected function formatDocumentUrl(?StudentDocument $doc, string $docType = ''): ?string
+    {
+        if ($doc && $this->storedFileExists($doc->file_path)) {
+            if (str_starts_with($doc->file_path, 'http://') || str_starts_with($doc->file_path, 'https://')) {
+                return $doc->file_path;
+            }
+            return route('sub_admin.documents.view', ['id' => $doc->id]);
+        }
+        if ($docType === 'PROFILE_PHOTO') {
+            return 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=400';
+        }
+        return null;
+    }
+
+    protected function formatPaymentProofUrl(?PaymentProof $proof): ?string
+    {
+        if (!$proof || !$this->storedFileExists($proof->screenshot_path)) {
+            return null;
+        }
+        if (str_starts_with($proof->screenshot_path, 'http://') || str_starts_with($proof->screenshot_path, 'https://')) {
+            return $proof->screenshot_path;
+        }
+        return route('sub_admin.payment_proofs.view', ['id' => $proof->id]);
+    }
+
     protected function formatStorageUrl(?string $path, string $docType = ''): ?string
     {
         if (!$path || str_contains($path, 'Exception') || str_contains($path, 'Error') || str_contains($path, 'Failed') || str_contains($path, 'DioException')) {
@@ -1508,9 +1541,6 @@ class SuperAdminController extends Controller
         if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://')) return $path;
         $cleanPath = ltrim(str_replace('storage/', '', $path), '/');
         if (\Illuminate\Support\Facades\Storage::disk('public')->exists($cleanPath)) {
-            return asset('storage/' . $cleanPath);
-        }
-        if (str_starts_with($path, 'uploads/')) {
             return asset('storage/' . $cleanPath);
         }
         return null;
@@ -1596,10 +1626,10 @@ class SuperAdminController extends Controller
                 'pan_number' => $student->pan_number ?? 'N/A',
                 'rent_balance_due' => (float)($student->rent_balance_due ?? 0),
                 'deposit_balance_due' => (float)($student->deposit_balance_due ?? 0),
-                'profile_photo' => $this->formatStorageUrl($profilePhotoDoc?->file_path, 'PROFILE_PHOTO') ?? 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=400',
-                'aadhaar_front' => $this->formatStorageUrl($aadhaarFrontDoc?->file_path, 'AADHAAR_FRONT'),
-                'aadhaar_back' => $this->formatStorageUrl($aadhaarBackDoc?->file_path, 'AADHAAR_BACK'),
-                'pan_card' => $this->formatStorageUrl($panCardDoc?->file_path, 'PAN_CARD'),
+                'profile_photo' => $this->formatDocumentUrl($profilePhotoDoc, 'PROFILE_PHOTO'),
+                'aadhaar_front' => $this->formatDocumentUrl($aadhaarFrontDoc, 'AADHAAR_FRONT'),
+                'aadhaar_back' => $this->formatDocumentUrl($aadhaarBackDoc, 'AADHAAR_BACK'),
+                'pan_card' => $this->formatDocumentUrl($panCardDoc, 'PAN_CARD'),
                 'is_deleted' => $student->trashed(),
             ];
         });

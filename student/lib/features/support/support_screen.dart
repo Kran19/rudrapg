@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_spacing.dart';
 import '../../core/constants/app_typography.dart';
@@ -128,10 +129,21 @@ class _SupportScreenState extends ConsumerState<SupportScreen> {
                       Expanded(
                         child: CustomCard(
                           padding: AppSpacing.responsiveCardPadding(context),
-                          onTap: () {
-                            if (profileAsync.hasValue) {
+                          onTap: () async {
+                            final phone = profileAsync.value?.branchManagerPhone ?? '';
+                            final digits = phone.replaceAll(RegExp(r'[^0-9+]'), '');
+                            if (digits.isEmpty) {
                               ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text('Calling branch manager: ${profileAsync.value!.branchName}')),
+                                const SnackBar(content: Text('Branch manager phone number is unavailable.')),
+                              );
+                              return;
+                            }
+                            final uri = Uri(scheme: 'tel', path: digits);
+                            if (await canLaunchUrl(uri)) {
+                              await launchUrl(uri);
+                            } else if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text('Call branch manager at $digits')),
                               );
                             }
                           },
@@ -159,10 +171,24 @@ class _SupportScreenState extends ConsumerState<SupportScreen> {
                       Expanded(
                         child: CustomCard(
                           padding: AppSpacing.responsiveCardPadding(context),
-                          onTap: () {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Opening WhatsApp Support chat...')),
-                            );
+                          onTap: () async {
+                            final rawPhone = profileAsync.value?.branchManagerPhone ?? '';
+                            final digitsOnly = rawPhone.replaceAll(RegExp(r'\D'), '');
+                            if (digitsOnly.isEmpty) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('Branch WhatsApp number is unavailable.')),
+                              );
+                              return;
+                            }
+                            final waPhone = digitsOnly.length == 10 ? '91$digitsOnly' : digitsOnly;
+                            final uri = Uri.parse('https://wa.me/$waPhone?text=${Uri.encodeComponent('Hello, I need assistance regarding my Rudra PG stay.')}');
+                            if (await canLaunchUrl(uri)) {
+                              await launchUrl(uri, mode: LaunchMode.externalApplication);
+                            } else if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text('Contact branch manager on WhatsApp: +$waPhone')),
+                              );
+                            }
                           },
                           backgroundColor: AppColors.secondary.withValues(alpha: 0.08),
                           border: Border.all(color: AppColors.secondary.withValues(alpha: 0.3)),

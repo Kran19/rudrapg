@@ -4,6 +4,7 @@ import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_spacing.dart';
 import '../../core/constants/app_typography.dart';
 import '../../core/widgets/custom_card.dart';
+import '../../data/models/resident_model.dart';
 import '../electricity/electricity_screen.dart';
 import '../login/login_screen.dart';
 import '../auth/presentation/auth_notifier.dart';

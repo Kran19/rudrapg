@@ -5,7 +5,6 @@ import '../../core/constants/app_spacing.dart';
 import '../../core/constants/app_typography.dart';
 import '../qr_scanner/qr_scanner_gate_screen.dart';
 import '../main_layout/main_layout_screen.dart';
-import '../auth/presentation/auth_notifier.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/network/api_client.dart';

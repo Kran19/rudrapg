@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_spacing.dart';
 import '../../core/constants/app_typography.dart';
@@ -188,18 +189,32 @@ class _MyRoomScreenState extends ConsumerState<MyRoomScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(profile.branchManagerName.isNotEmpty ? profile.branchManagerName : 'Branch Manager', style: AppTypography.titleSmall),
+                                Text(resident.branchManagerName.isNotEmpty ? resident.branchManagerName : 'Branch Manager', style: AppTypography.titleSmall),
                                 const SizedBox(height: 2),
-                                Text(profile.branchManagerPhone.isNotEmpty ? '${profile.branchName} • ${profile.branchManagerPhone}' : profile.branchName, style: AppTypography.bodySmall),
+                                Text(resident.branchManagerPhone.isNotEmpty ? '${resident.branchName} • ${resident.branchManagerPhone}' : resident.branchName, style: AppTypography.bodySmall),
                               ],
                             ),
                           ),
                           IconButton(
                             icon: const Icon(Icons.phone_rounded, color: AppColors.success),
-                            onPressed: () {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('Calling branch manager...')),
-                              );
+                            onPressed: () async {
+                              final digits = resident.branchManagerPhone.replaceAll(RegExp(r'[^0-9+]'), '');
+                              if (digits.isEmpty) {
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(content: Text('Branch manager phone number is not available.')),
+                                  );
+                                }
+                                return;
+                              }
+                              final uri = Uri(scheme: 'tel', path: digits);
+                              if (await canLaunchUrl(uri)) {
+                                await launchUrl(uri);
+                              } else if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(content: Text('Call branch manager at $digits')),
+                                );
+                              }
                             },
                           ),
                         ],

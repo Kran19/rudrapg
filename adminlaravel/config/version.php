@@ -12,7 +12,7 @@ return [
     |
     */
 
-    'android_version' => '1.0.1',
-    'download_url' => 'https://emperorsmartsolutions.com/rudrapgwebsite/downloads/student-app.apk',
-    'force_update' => true,
+    'android_version' => '1.0.4',
+    'download_url' => 'https://play.google.com/store/apps/details?id=com.emperorsmartsolutions.rudrapg',
+    'force_update' => false,
 ];

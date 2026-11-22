@@ -99,17 +99,18 @@ class AuthController extends Controller
         $digits = preg_replace('/\D+/', '', $loginId);
         $phone10 = strlen($digits) >= 10 ? substr($digits, -10) : $digits;
 
-        $user = \App\Models\User::where(function ($query) use ($loginId, $phone10) {
-            $query->where('phone', $loginId)
-                  ->orWhere('email', $loginId);
-            if ($phone10) {
-                $query->orWhere('phone', $phone10)
-                      ->orWhere('phone', '+91 ' . substr($phone10, 0, 5) . ' ' . substr($phone10, 5))
-                      ->orWhere('phone', '+91' . $phone10)
-                      ->orWhere('phone', '91' . $phone10)
-                      ->orWhereRaw("SUBSTR(REPLACE(REPLACE(REPLACE(phone, ' ', ''), '-', ''), '+', ''), -10) = ?", [$phone10]);
-            }
-        })->first();
+        $user = \App\Models\User::where('role', 'STUDENT')
+            ->where(function ($query) use ($loginId, $phone10) {
+                $query->where('phone', $loginId)
+                      ->orWhere('email', $loginId);
+                if ($phone10) {
+                    $query->orWhere('phone', $phone10)
+                          ->orWhere('phone', '+91 ' . substr($phone10, 0, 5) . ' ' . substr($phone10, 5))
+                          ->orWhere('phone', '+91' . $phone10)
+                          ->orWhere('phone', '91' . $phone10)
+                          ->orWhereRaw("SUBSTR(REPLACE(REPLACE(REPLACE(phone, ' ', ''), '-', ''), '+', ''), -10) = ?", [$phone10]);
+                }
+            })->first();
 
         if (! $user) {
             $student = \App\Models\Student::where(function ($query) use ($loginId, $phone10) {
@@ -121,19 +122,8 @@ class AuthController extends Controller
                 }
             })->first();
 
-            if ($student && $student->user) {
+            if ($student && $student->user && $student->user->role === 'STUDENT') {
                 $user = $student->user;
-            } elseif ($student) {
-                $user = \App\Models\User::create([
-                    'name' => $student->full_name,
-                    'email' => $student->email ?: ($student->phone . '@rudrapg.com'),
-                    'phone' => $student->phone,
-                    'password' => \Illuminate\Support\Facades\Hash::make(\Illuminate\Support\Str::random(12)),
-                    'role' => 'STUDENT',
-                    'status' => 'ACTIVE',
-                ]);
-                $student->user_id = $user->id;
-                $student->save();
             }
         }
 

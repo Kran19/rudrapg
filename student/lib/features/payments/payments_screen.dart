@@ -355,9 +355,9 @@ class _PaymentsScreenState extends ConsumerState<PaymentsScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('Branch UPI Handle', style: AppTypography.titleSmall, maxLines: 1, overflow: TextOverflow.ellipsis),
+                              Text('Branch UPI / Bank Transfer', style: AppTypography.titleSmall, maxLines: 1, overflow: TextOverflow.ellipsis),
                               const SizedBox(height: 2),
-                              Text('rudra.naroda@upi • GPay / PhonePe', style: AppTypography.bodySmall, maxLines: 1, overflow: TextOverflow.ellipsis),
+                              Text('Pay via Branch Reception UPI • GPay / PhonePe', style: AppTypography.bodySmall, maxLines: 1, overflow: TextOverflow.ellipsis),
                             ],
                           ),
                         ),

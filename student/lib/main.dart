@@ -14,12 +14,8 @@ void main() async {
   
   final prefs = await SharedPreferences.getInstance();
 
-  // Support direct screen preview and authenticated state via URL
+  // Support direct screen preview via URL without accepting raw auth tokens in query strings
   final uri = Uri.base;
-  final tokenParam = uri.queryParameters['token'];
-  if (tokenParam != null && tokenParam.isNotEmpty) {
-    await prefs.setString('auth_token', tokenParam);
-  }
 
   final token = prefs.getString('auth_token');
   final bool hasToken = token != null && token.trim().isNotEmpty;

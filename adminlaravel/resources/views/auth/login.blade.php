@@ -145,14 +145,19 @@
 
         <!-- Download Android App Button -->
         <div class="mt-6">
-            <a href="{{ route('download_app') }}?v={{ time() }}" download="rudraboyspg-student-v2.4.apk" 
+            <a href="{{ route('download_app') }}?v={{ time() }}" download="rudrapg-student-app.apk" 
                class="w-full py-3 px-4 bg-slate-700 hover:bg-slate-600 text-slate-200 font-semibold text-sm rounded-xl border border-slate-600 transition-all flex items-center justify-center gap-2">
-                <i class="fa-brands fa-android text-emerald-400"></i> Download Student App v2.4 (APK)
+                <i class="fa-brands fa-android text-emerald-400"></i> Download Student App (Android APK)
             </a>
         </div>
 
-        <div class="mt-8 pt-4 border-t border-slate-700/50 text-center text-xs text-slate-500">
-            © 2026 Rudra Group PG Management System v2.4
+        <div class="mt-8 pt-4 border-t border-slate-700/50 text-center text-xs text-slate-500 space-y-2">
+            <div class="flex items-center justify-center gap-4 text-slate-400">
+                <a href="{{ route('privacy_policy') }}" class="hover:text-white underline">Privacy Policy</a>
+                <a href="{{ route('terms') }}" class="hover:text-white underline">Terms</a>
+                <a href="{{ route('delete_account') }}" class="hover:text-rose-400 underline">Delete Account</a>
+            </div>
+            <p>© {{ date('Y') }} Emperor Smart Solutions • Rudra Group PG</p>
         </div>
     </div>
 

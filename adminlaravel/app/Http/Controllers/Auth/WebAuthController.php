@@ -139,4 +139,67 @@ class WebAuthController extends Controller
 
         return back()->with('success', 'Password updated successfully.');
     }
+
+    public function submitDeleteAccountRequest(Request $request)
+    {
+        $validated = $request->validate([
+            'full_name' => ['required', 'string', 'min:2', 'max:120'],
+            'phone' => ['required', 'string', 'min:10', 'max:20'],
+            'email' => ['nullable', 'email', 'max:150'],
+            'branch_name' => ['nullable', 'string', 'max:120'],
+            'reason' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $digits = preg_replace('/\D+/', '', $validated['phone']);
+        $phone10 = strlen($digits) >= 10 ? substr($digits, -10) : $digits;
+        $refCode = 'DEL-' . date('Y') . '-' . random_int(10000, 99999);
+
+        $matchedStudent = null;
+        if ($phone10 !== '') {
+            $matchedStudent = \App\Models\Student::whereRaw(
+                "SUBSTR(REPLACE(REPLACE(REPLACE(phone, ' ', ''), '-', ''), '+', ''), -10) = ?",
+                [$phone10]
+            )->first();
+        }
+
+        if ($matchedStudent) {
+            \App\Models\Complaint::create([
+                'student_id' => $matchedStudent->id,
+                'branch_id' => $matchedStudent->branch_id,
+                'room_id' => $matchedStudent->room_id,
+                'ticket_number' => $refCode,
+                'category' => 'GENERAL',
+                'subject' => 'Web Account & Data Deletion Request',
+                'description' => trim(
+                    "Submitted via public /delete-account web portal.\n" .
+                    "Applicant: {$validated['full_name']} | Phone: {$validated['phone']}" .
+                    (!empty($validated['branch_name']) ? " | Branch: {$validated['branch_name']}" : '') .
+                    (!empty($validated['reason']) ? "\nReason: {$validated['reason']}" : '')
+                ),
+                'status' => 'OPEN',
+                'priority' => 'HIGH',
+            ]);
+        }
+
+        \App\Models\AuditLog::create([
+            'user_id' => $matchedStudent?->user_id,
+            'action' => 'Public Web Account Deletion Request Submitted (' . $refCode . ')',
+            'module' => 'DATA_DELETION',
+            'record_id' => $refCode,
+            'ip_address' => $request->ip(),
+            'user_agent' => (string) $request->userAgent(),
+            'payload' => [
+                'reference' => $refCode,
+                'full_name' => $validated['full_name'],
+                'phone_last4' => strlen($phone10) >= 4 ? substr($phone10, -4) : '****',
+                'branch_name' => $validated['branch_name'] ?? null,
+                'matched_student_id' => $matchedStudent?->id,
+            ],
+        ]);
+
+        return back()->with(
+            'deletion_success',
+            "Your account & data deletion request (Reference: {$refCode}) has been received by Emperor Smart Solutions / Rudra Group PG. Our Data Protection Office will verify your identity and complete deletion within 7 business days."
+        );
+    }
 }

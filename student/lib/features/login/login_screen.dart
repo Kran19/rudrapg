@@ -188,12 +188,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               } catch (e) {
                                 setSheetState(() => isSubmitting = false);
                                 final err = e.toString().replaceAll('Exception: ', '');
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(err),
-                                    backgroundColor: AppColors.error,
-                                  ),
-                                );
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(err),
+                                      backgroundColor: AppColors.error,
+                                    ),
+                                  );
+                                }
                               }
                             },
                     ),

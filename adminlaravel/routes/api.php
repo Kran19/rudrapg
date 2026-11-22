@@ -14,58 +14,22 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
 
-    // Public Auth & Student QR Registration
-    Route::post('/auth/login', [AuthController::class, 'login']);
-    Route::post('/auth/forgot-password-request', [AuthController::class, 'requestPasswordReset']);
-    Route::post('/student/register', [StudentApiController::class, 'register']);
-    Route::post('/branch/verify-qr', [StudentApiController::class, 'verifyBranchQr']);
-    Route::get('/branch/verify-qr', [StudentApiController::class, 'verifyBranchQr']);
-    Route::get('/branches/active-list', [StudentApiController::class, 'activeBranchesList']);
+    // Public Auth & Student QR Registration (Rate-Limited)
+    Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
+    Route::post('/auth/forgot-password-request', [AuthController::class, 'requestPasswordReset'])->middleware('throttle:5,10');
+    Route::post('/student/register', [StudentApiController::class, 'register'])->middleware('throttle:5,10');
+    Route::post('/branch/verify-qr', [StudentApiController::class, 'verifyBranchQr'])->middleware('throttle:30,1');
+    Route::get('/branch/verify-qr', [StudentApiController::class, 'verifyBranchQr'])->middleware('throttle:30,1');
+    Route::get('/branches/active-list', [StudentApiController::class, 'activeBranchesList'])->middleware('throttle:30,1');
 
     // Public App Version Check
     Route::get('/app-version', function () {
         return response()->json([
-            'version' => config('version.android_version', '1.0.0'),
+            'version' => config('version.android_version', '1.0.4'),
             'download_url' => config('version.download_url', ''),
             'force_update' => config('version.force_update', false),
         ]);
-    });
-
-    // Secure Deploy Route for Hostinger Code Sync
-    Route::get('/sys-deploy', function (\Illuminate\Http\Request $request) {
-        $secret = 'rudra_secure_deploy_2026';
-        if ($request->query('key') !== $secret) {
-            return response()->json(['status' => 'error', 'message' => 'Unauthorized'], 401);
-        }
-        
-        $output = [];
-        
-        // Try git pull
-        if (function_exists('exec')) {
-            exec('git pull origin main 2>&1', $output);
-        } else {
-            $output[] = 'exec() is disabled. Cannot run git pull.';
-        }
-        
-        // Clear caches and run migrations using Laravel API
-        try {
-            \Illuminate\Support\Facades\Artisan::call('optimize:clear');
-            $output[] = 'Artisan optimize:clear: ' . trim(\Illuminate\Support\Facades\Artisan::output());
-            
-            \Illuminate\Support\Facades\Artisan::call('migrate', ['--force' => true]);
-            $output[] = 'Artisan migrate --force: ' . trim(\Illuminate\Support\Facades\Artisan::output());
-
-            // db:seed removed to preserve live student data, approvals, and tickets on deploy
-            $output[] = 'Artisan db:seed: skipped to preserve live data';
-        } catch (\Exception $e) {
-            $output[] = 'Artisan error: ' . $e->getMessage();
-        }
-        
-        return response()->json([
-            'status' => 'success',
-            'output' => $output
-        ]);
-    });
+    })->middleware('throttle:60,1');
 
     // Protected Routes (Sanctum Auth)
     Route::middleware('auth:sanctum')->group(function () {

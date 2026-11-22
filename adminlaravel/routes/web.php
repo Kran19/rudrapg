@@ -16,7 +16,7 @@ Route::redirect('/sub-admin', '/login');
 
 // Authentication Web Routes
 Route::get('/login', [WebAuthController::class, 'showLoginForm'])->name('login');
-Route::post('/login', [WebAuthController::class, 'login'])->name('login.post');
+Route::post('/login', [WebAuthController::class, 'login'])->middleware('throttle:10,1')->name('login.post');
 Route::post('/logout', [WebAuthController::class, 'logout'])->name('logout');
 
 // Uncached Direct Mobile APK Download Route
@@ -31,6 +31,9 @@ Route::middleware(['auth', 'role:SUPER_ADMIN,SUB_ADMIN'])->group(function () {
 Route::view('/privacy-policy', 'privacy_policy')->name('privacy_policy');
 Route::view('/terms', 'terms')->name('terms');
 Route::view('/delete-account', 'delete_account')->name('delete_account');
+Route::post('/delete-account', [WebAuthController::class, 'submitDeleteAccountRequest'])
+    ->middleware('throttle:5,10')
+    ->name('delete_account.submit');
 
 // Super Admin Protected Routes
 Route::middleware(['auth', 'role:SUPER_ADMIN'])->prefix('super-admin')->name('super_admin.')->group(function () {
@@ -113,6 +116,7 @@ Route::middleware(['auth', 'role:SUPER_ADMIN,SUB_ADMIN'])->prefix('sub-admin')->
     Route::get('/complaints-data', [SubAdminController::class, 'getComplaintsData'])->name('complaints_data');
     Route::get('/documents/{id}/view', [SubAdminController::class, 'viewDocument'])->name('documents.view');
     Route::get('/payment-proofs/{id}/view', [SubAdminController::class, 'viewPaymentProof'])->name('payment_proofs.view');
+    Route::get('/meter-photos/{id}/view', [SubAdminController::class, 'viewMeterPhoto'])->name('meter_photos.view');
     Route::get('/password-requests', [SubAdminController::class, 'passwordRequests'])->name('password_requests');
     Route::post('/password-requests/{id}/reset', [SubAdminController::class, 'resetPasswordRequest'])->name('password_requests.reset');
     Route::post('/students/{id}/update', [SubAdminController::class, 'updateStudent'])->name('students.update');

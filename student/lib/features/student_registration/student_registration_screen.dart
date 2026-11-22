@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:http_parser/http_parser.dart';
 import 'package:flutter/material.dart';
@@ -13,6 +12,7 @@ import '../../core/constants/app_typography.dart';
 import '../../core/widgets/custom_button.dart';
 import '../../core/widgets/custom_card.dart';
 import '../../core/widgets/custom_text_field.dart';
+import '../../core/widgets/section_header.dart';
 import '../registration_submitted/registration_submitted_screen.dart';
 import '../home/data/student_repository.dart';
 import 'package:flutter/foundation.dart';

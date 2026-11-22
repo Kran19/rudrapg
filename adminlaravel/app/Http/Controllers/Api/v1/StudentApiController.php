@@ -25,19 +25,19 @@ class StudentApiController extends Controller
         $data = $request->validated();
         
         if ($request->hasFile('profile_photo')) {
-            $data['profile_photo_path'] = $request->file('profile_photo')->store('uploads/kyc', 'public');
+            $data['profile_photo_path'] = $request->file('profile_photo')->store('uploads/kyc', 'local');
         }
         if ($request->hasFile('aadhaar_front')) {
-            $data['aadhaar_front_path'] = $request->file('aadhaar_front')->store('uploads/kyc', 'public');
+            $data['aadhaar_front_path'] = $request->file('aadhaar_front')->store('uploads/kyc', 'local');
         }
         if ($request->hasFile('aadhaar_back')) {
-            $data['aadhaar_back_path'] = $request->file('aadhaar_back')->store('uploads/kyc', 'public');
+            $data['aadhaar_back_path'] = $request->file('aadhaar_back')->store('uploads/kyc', 'local');
         }
         if ($request->hasFile('pan_card')) {
-            $data['pan_card_path'] = $request->file('pan_card')->store('uploads/kyc', 'public');
+            $data['pan_card_path'] = $request->file('pan_card')->store('uploads/kyc', 'local');
         }
         if ($request->hasFile('meter_photo')) {
-            $data['meter_photo_path'] = $request->file('meter_photo')->store('uploads/meter', 'public');
+            $data['meter_photo_path'] = $request->file('meter_photo')->store('uploads/meter', 'local');
         }
 
         $student = $this->studentService->registerFromQr($data);
@@ -100,13 +100,17 @@ class StudentApiController extends Controller
 
     public function uploadPaymentProof(UploadPaymentProofRequest $request): JsonResponse
     {
-        $data = $request->validated();
-        
-        if ($request->hasFile('screenshot_path')) {
-            $data['screenshot_path'] = $request->file('screenshot_path')->store('uploads/proofs', 'public');
+        $student = $this->studentService->getProfile($request->user());
+        if (! $student) {
+            return response()->json(['status' => 'error', 'message' => 'Resident profile not found.'], 404);
         }
 
-        $student = $this->studentService->getProfile($request->user());
+        $data = $request->validated();
+
+        if ($request->hasFile('screenshot_path')) {
+            $data['screenshot_path'] = $request->file('screenshot_path')->store('uploads/proofs', 'local');
+        }
+
         $payment = $this->studentService->uploadPaymentProof($student, $data);
 
         return response()->json([
@@ -126,25 +130,31 @@ class StudentApiController extends Controller
         $currentReading = $request->input('current_reading') ?? $request->input('reading');
 
         $validator = \Illuminate\Support\Facades\Validator::make(
-            ['current_reading' => $currentReading],
-            ['current_reading' => ['required', 'numeric', 'min:0']]
+            [
+                'current_reading' => $currentReading,
+                'meter_photo_path' => $request->file('meter_photo_path'),
+                'meter_photo' => $request->file('meter_photo'),
+            ],
+            [
+                'current_reading' => ['required', 'numeric', 'min:0'],
+                'meter_photo_path' => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:10240'],
+                'meter_photo' => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:10240'],
+            ]
         );
 
         if ($validator->fails()) {
             return response()->json([
                 'status' => 'error',
-                'message' => $validator->errors()->first('current_reading') ?: 'Current meter reading is required and must be a valid number.',
+                'message' => $validator->errors()->first() ?: 'Current meter reading is required and must be a valid number.',
                 'errors' => $validator->errors(),
             ], 422);
         }
 
         $photoPath = null;
         if ($request->hasFile('meter_photo_path')) {
-            $photoPath = $request->file('meter_photo_path')->store('uploads/meter', 'public');
+            $photoPath = $request->file('meter_photo_path')->store('uploads/meter', 'local');
         } elseif ($request->hasFile('meter_photo')) {
-            $photoPath = $request->file('meter_photo')->store('uploads/meter', 'public');
-        } elseif ($request->filled('meter_photo_path') && is_string($request->input('meter_photo_path')) && !str_starts_with($request->input('meter_photo_path'), 'blob:')) {
-            $photoPath = $request->input('meter_photo_path');
+            $photoPath = $request->file('meter_photo')->store('uploads/meter', 'local');
         }
 
         $data = [
@@ -357,7 +367,7 @@ class StudentApiController extends Controller
                     'student_id' => $student->id,
                     'branch_id' => $student->branch_id,
                     'room_id' => $student->room_id,
-                    'ticket_number' => 'TKT-'.date('Y').'-'.rand(1000, 9999),
+                    'ticket_number' => 'TKT-'.date('Y').'-'.random_int(1000, 9999),
                     'category' => 'GENERAL',
                     'subject' => 'Resident Account Deletion & Exit Request',
                     'description' => 'Resident initiated account deletion via mobile app. Notice period and security deposit settlement required.',
@@ -392,13 +402,17 @@ class StudentApiController extends Controller
         }
 
         $doc = \App\Models\StudentDocument::where('student_id', $student->id)->findOrFail($id);
-        $cleanPath = ltrim(str_replace('storage/', '', $doc->file_path), '/');
-
-        if (\Illuminate\Support\Facades\Storage::disk('public')->exists($cleanPath)) {
-            return \Illuminate\Support\Facades\Storage::disk('public')->response($cleanPath);
+        $cleanPath = ltrim(str_replace('storage/', '', (string) $doc->file_path), '/');
+        if ($cleanPath === '' || str_contains($cleanPath, '..') || !str_starts_with($cleanPath, 'uploads/')) {
+            return response()->json(['status' => 'error', 'message' => 'Invalid document path.'], 400);
         }
+
+        $headers = ['Cache-Control' => 'private, no-store, max-age=0'];
         if (\Illuminate\Support\Facades\Storage::disk('local')->exists($cleanPath)) {
-            return \Illuminate\Support\Facades\Storage::disk('local')->response($cleanPath);
+            return \Illuminate\Support\Facades\Storage::disk('local')->response($cleanPath, null, $headers);
+        }
+        if (\Illuminate\Support\Facades\Storage::disk('public')->exists($cleanPath)) {
+            return \Illuminate\Support\Facades\Storage::disk('public')->response($cleanPath, null, $headers);
         }
 
         return response()->json(['status' => 'error', 'message' => 'Document not found.'], 404);

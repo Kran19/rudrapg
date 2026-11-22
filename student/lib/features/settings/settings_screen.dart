@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_spacing.dart';
 import '../../core/constants/app_typography.dart';
@@ -9,9 +11,21 @@ import '../profile/widgets/change_password_dialog.dart';
 import '../home/data/student_repository.dart';
 import '../login/login_screen.dart';
 import '../auth/presentation/auth_notifier.dart';
+import '../support/support_screen.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
+
+  Future<void> _openExternalUrl(BuildContext context, String url) async {
+    final uri = Uri.parse(url);
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } else if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Visit $url in your browser')),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -37,12 +51,21 @@ class SettingsScreen extends ConsumerWidget {
                     _buildSettingsTile(
                       icon: Icons.shield_outlined,
                       title: 'Privacy Policy',
-                      subtitle: 'How we protect your personal resident data',
+                      subtitle: 'How Emperor Smart Solutions protects your data',
                       onTap: () {
                         _showPolicyDialog(
                           context,
                           'Privacy Policy',
-                          'Rudra Group PG Privacy Policy\n\n1. Information We Collect:\nWe collect personal identification details (Full Name, Phone Number, Email, Aadhaar, PAN) and KYC document images for resident verification, security, and hostel stay compliance.\n\n2. How We Use Data:\nResident data is strictly used for stay management, room allocation, digital rent ledgers, electricity billing, and emergency guardian contact.\n\n3. Data Storage & Security:\nData is transmitted using encrypted HTTPS channels and stored in secure PostgreSQL databases with role-based access control.\n\n4. Your Rights:\nResidents can review their profile data and request account deletion via this app or by contacting branch management.',
+                          'Rudra PG Privacy Policy (Operated by Emperor Smart Solutions)\n\n'
+                          '1. Information We Collect:\n'
+                          'We collect personal identification details (Full Name, Mobile Number, Email, Aadhaar, PAN) and KYC document images strictly for resident verification, statutory police tenant compliance, and hostel stay operations.\n\n'
+                          '2. Camera Permission Usage:\n'
+                          'Camera access is used only in the foreground when you scan a Branch Reception QR code, capture an electricity sub-meter photo, or photograph KYC/payment proof documents.\n\n'
+                          '3. Data Storage & Security:\n'
+                          'All traffic is encrypted via HTTPS/TLS. Passwords are hashed and KYC documents are stored in private, role-restricted storage.\n\n'
+                          '4. Account Deletion & Contact:\n'
+                          'Delete your account anytime inside Settings or at https://rudrapg.emperorsmartsolutions.com/delete-account, or email emperorsmartsolutions@gmail.com.',
+                          webUrl: 'https://rudrapg.emperorsmartsolutions.com/privacy-policy',
                         );
                       },
                     ),
@@ -55,29 +78,42 @@ class SettingsScreen extends ConsumerWidget {
                         _showPolicyDialog(
                           context,
                           'Terms & Conditions of Stay',
-                          'Rudra Group PG Terms of Stay\n\n1. Rent & Dues:\nMonthly rent is due on or before the 5th of every month. Digital payment receipts must be submitted via UPI or bank transfer.\n\n2. Security Deposit:\nSecurity deposits are refundable upon checkout, subject to room inspection, clearing of electricity dues, and completion of notice period.\n\n3. Notice Period:\nA mandatory 30-day notice must be submitted before vacating the PG room.\n\n4. Code of Conduct:\nResidents must adhere to branch curfew, noise regulations, and cleanliness policies.',
+                          'Rudra Group PG Terms of Stay\n\n'
+                          '1. Rent & Dues:\nMonthly rent is due on or before the 5th of every month via UPI, bank transfer, or verified branch desk receipt.\n\n'
+                          '2. Security Deposit:\nRefundable upon checkout following room inspection, electricity dues clearance, and notice period completion.\n\n'
+                          '3. Notice Period:\nA mandatory 30-day prior notice must be given before vacating your PG room.\n\n'
+                          '4. Code of Conduct:\nResidents must follow branch curfew, cleanliness, and applicable Indian law.',
+                          webUrl: 'https://rudrapg.emperorsmartsolutions.com/terms',
                         );
                       },
                     ),
                     const Divider(height: 20),
-                    _buildSettingsTile(
-                      icon: Icons.info_outline_rounded,
-                      title: 'About Rudra Group PG',
-                      subtitle: 'App version 2.4.0 (Enterprise SaaS Edition)',
-                      onTap: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Rudra Group PG Resident Companion v2.4.0')),
+                    FutureBuilder<PackageInfo>(
+                      future: PackageInfo.fromPlatform(),
+                      builder: (context, snapshot) {
+                        final versionLabel = snapshot.hasData
+                            ? 'v${snapshot.data!.version} (Build ${snapshot.data!.buildNumber}) • Emperor Smart Solutions'
+                            : 'Rudra PG Resident Companion • Emperor Smart Solutions';
+                        return _buildSettingsTile(
+                          icon: Icons.info_outline_rounded,
+                          title: 'About Rudra PG',
+                          subtitle: versionLabel,
+                          onTap: () {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('Rudra PG $versionLabel')),
+                            );
+                          },
                         );
                       },
                     ),
                     const Divider(height: 20),
                     _buildSettingsTile(
                       icon: Icons.help_outline_rounded,
-                      title: 'Help Desk & Troubleshooting',
-                      subtitle: 'App usage guide & resident support',
+                      title: 'Help Desk & Support',
+                      subtitle: 'Contact branch manager & raise maintenance tickets',
                       onTap: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Opening Help Desk...')),
+                        Navigator.of(context).push(
+                          MaterialPageRoute(builder: (context) => const SupportScreen()),
                         );
                       },
                     ),
@@ -136,17 +172,25 @@ class SettingsScreen extends ConsumerWidget {
     );
   }
 
-  void _showPolicyDialog(BuildContext context, String title, String content) {
+  void _showPolicyDialog(BuildContext context, String title, String content, {String? webUrl}) {
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dialogCtx) => AlertDialog(
         title: Text(title, style: AppTypography.titleLarge),
         content: SingleChildScrollView(
           child: Text(content, style: AppTypography.bodyMedium),
         ),
         actions: [
+          if (webUrl != null)
+            TextButton(
+              onPressed: () {
+                Navigator.of(dialogCtx).pop();
+                _openExternalUrl(context, webUrl);
+              },
+              child: const Text('Open Full Page'),
+            ),
           TextButton(
-            onPressed: () => Navigator.of(context).pop(),
+            onPressed: () => Navigator.of(dialogCtx).pop(),
             child: const Text('Close'),
           ),
         ],
@@ -168,7 +212,7 @@ class SettingsScreen extends ConsumerWidget {
           ],
         ),
         content: const Text(
-          'Requesting account deletion will initiate resident data removal and revoke app access. Active stay contracts, pending rent dues, and deposit settlements will be audited by branch administration in accordance with PG policy.\n\nAre you sure you want to proceed?',
+          'Requesting account deletion will revoke your app access and initiate resident data removal within 7 business days. Active stay contracts, pending dues, and deposit settlements will be audited by branch administration.\n\nAre you sure you want to proceed?',
           style: TextStyle(fontSize: 14),
         ),
         actions: [
@@ -185,19 +229,27 @@ class SettingsScreen extends ConsumerWidget {
                 final prefs = await SharedPreferences.getInstance();
                 await prefs.remove('auth_token');
                 await prefs.remove('user_role');
-              } catch (_) {
-                // Proceed with local logout even if network fails
-              }
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Account deletion request submitted. Logging out...'),
-                    backgroundColor: AppColors.error,
-                  ),
-                );
-                Navigator.of(context).pushReplacement(
-                  MaterialPageRoute(builder: (context) => const LoginScreen()),
-                );
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Account deletion processed. You have been signed out.'),
+                      backgroundColor: AppColors.error,
+                    ),
+                  );
+                  Navigator.of(context).pushAndRemoveUntil(
+                    MaterialPageRoute(builder: (context) => const LoginScreen()),
+                    (route) => false,
+                  );
+                }
+              } catch (e) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Could not complete deletion request: ${e.toString().replaceFirst('Exception: ', '')}'),
+                      backgroundColor: AppColors.error,
+                    ),
+                  );
+                }
               }
             },
             child: const Text('Delete Account', style: TextStyle(color: Colors.white)),
