@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/constants/app_colors.dart';
@@ -48,27 +49,30 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with SingleTickerPr
     await Future.delayed(const Duration(milliseconds: 2000));
     if (!mounted) return;
 
-    try {
-      final dio = ref.read(apiClientProvider);
-      final response = await dio.get('/app-version');
-      final data = response.data;
-      
-      final serverVersionStr = data['version'] as String;
-      final downloadUrl = data['download_url'] as String;
-      final forceUpdate = data['force_update'] as bool;
+    // Only check Android version updates; iOS updates are managed strictly via Apple App Store
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      try {
+        final dio = ref.read(apiClientProvider);
+        final response = await dio.get('/app-version');
+        final data = response.data;
 
-      // Get local version
-      final packageInfo = await PackageInfo.fromPlatform();
-      final localVersionStr = packageInfo.version;
+        final serverVersionStr = data['version'] as String;
+        final downloadUrl = data['download_url'] as String;
+        final forceUpdate = data['force_update'] as bool;
 
-      if (_isUpdateRequired(localVersionStr, serverVersionStr)) {
-        if (!mounted) return;
-        _showUpdateDialog(downloadUrl, forceUpdate);
-        return; // Stop navigation
+        // Get local version
+        final packageInfo = await PackageInfo.fromPlatform();
+        final localVersionStr = packageInfo.version;
+
+        if (_isUpdateRequired(localVersionStr, serverVersionStr)) {
+          if (!mounted) return;
+          _showUpdateDialog(downloadUrl, forceUpdate);
+          return; // Stop navigation
+        }
+      } catch (e) {
+        debugPrint('Version check failed: $e');
+        // On failure, just continue to app
       }
-    } catch (e) {
-      debugPrint('Version check failed: $e');
-      // On failure, just continue to app
     }
 
     _navigateToNextScreen();

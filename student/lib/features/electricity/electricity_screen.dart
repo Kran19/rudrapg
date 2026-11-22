@@ -50,7 +50,8 @@ class _ElectricityScreenState extends ConsumerState<ElectricityScreen> {
   }
 
   Future<void> _pickImage() async {
-    if (!kIsWeb) {
+    // On Android request runtime camera permission; on iOS image_picker prompts natively via Info.plist
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       final status = await Permission.camera.request();
       if (!status.isGranted) {
         if (mounted) {
@@ -61,10 +62,32 @@ class _ElectricityScreenState extends ConsumerState<ElectricityScreen> {
         return;
       }
     }
-    
+
+    if (!mounted) return;
+    final ImageSource? source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Wrap(
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_camera),
+              title: const Text('Take Meter Photo with Camera'),
+              onTap: () => Navigator.of(ctx).pop(ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library),
+              title: const Text('Choose from Photo Library'),
+              onTap: () => Navigator.of(ctx).pop(ImageSource.gallery),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (source == null) return;
+
     final picker = ImagePicker();
     final image = await picker.pickImage(
-      source: ImageSource.camera,
+      source: source,
       imageQuality: 70,
       maxWidth: 1200,
       maxHeight: 1200,

@@ -1,0 +1,49 @@
+workflows:
+  ios-release:
+    name: Rudra PG iOS App Store Release
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: RudraPG_ASC
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.ess.rudraboyspg
+      vars:
+        BUNDLE_ID: "com.ess.rudraboyspg"
+        XCODE_WORKSPACE: "student/ios/Runner.xcworkspace"
+        XCODE_SCHEME: "Runner"
+      flutter: stable
+      xcode: latest
+      cocoapods: default
+    scripts:
+      - name: Get Flutter packages
+        script: |
+          cd student
+          flutter pub get
+      - name: Set up code signing settings on Xcode project
+        script: |
+          xcode-project use-profiles --project=student/ios/Runner.xcodeproj
+      - name: Build signed iOS IPA for App Store
+        script: |
+          cd student
+          BUILD_NUM=$((${PROJECT_BUILD_NUMBER:-0} + 5))
+          flutter build ipa --release \
+            --build-name=1.0.4 \
+            --build-number="$BUILD_NUM" \
+            --export-options-plist=/Users/builder/export_options.plist
+    artifacts:
+      - student/build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+      - student/flutter_drive.log
+    publishing:
+      email:
+        recipients:
+          - emperorsmartsolutions@gmail.com
+        notify:
+          success: true
+          failure: true
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+        submit_to_app_store: false

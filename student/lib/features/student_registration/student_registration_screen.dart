@@ -175,7 +175,8 @@ class _StudentRegistrationScreenState
     ImageSource source,
     void Function(XFile?, Uint8List?) onPicked,
   ) async {
-    if (!kIsWeb) {
+    // On Android request runtime camera permission; on iOS image_picker prompts natively via Info.plist
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       if (source == ImageSource.camera) {
         final status = await Permission.camera.request();
         if (!status.isGranted) {

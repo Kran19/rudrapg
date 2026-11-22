@@ -385,9 +385,25 @@ class _QRScannerGateScreenState extends ConsumerState<QRScannerGateScreen>
                                       ),
                                       const SizedBox(height: 4),
                                       Text(
-                                        error.errorDetails?.message ?? 'Please grant camera permission in phone settings.',
+                                        error.errorDetails?.message ?? 'Camera permission is optional for existing residents. You can sign in directly below.',
                                         style: const TextStyle(color: Colors.white60, fontSize: 11),
                                         textAlign: TextAlign.center,
+                                      ),
+                                      const SizedBox(height: 12),
+                                      ElevatedButton.icon(
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: AppColors.secondary,
+                                          foregroundColor: Colors.white,
+                                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                                          textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                                        ),
+                                        onPressed: () {
+                                          Navigator.of(context).pushReplacement(
+                                            MaterialPageRoute(builder: (context) => const LoginScreen()),
+                                          );
+                                        },
+                                        icon: const Icon(Icons.login_rounded, size: 15),
+                                        label: const Text('Resident Login'),
                                       ),
                                     ],
                                   ),
