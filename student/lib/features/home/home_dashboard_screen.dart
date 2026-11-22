@@ -70,7 +70,7 @@ class HomeDashboardScreen extends ConsumerWidget {
                                             : (resident.isPaymentSubmitted
                                                 ? 'PAYMENT UNDER AUDIT'
                                                 : (resident.isRoomAssigned
-                                                    ? 'BED ASSIGNED • PAY RENT'
+                                                    ? 'BED ASSIGNED • RENT DUE'
                                                     : (resident.isKycApproved
                                                         ? 'KYC VERIFIED • AWAITING BED'
                                                         : 'APPLICATION UNDER REVIEW'))),
@@ -285,7 +285,7 @@ class HomeDashboardScreen extends ConsumerWidget {
                       _buildQuickAction(
                         context,
                         icon: Icons.account_balance_wallet_rounded,
-                        label: 'Pay Rent',
+                        label: 'Rent & Dues',
                         color: AppColors.secondary,
                         onTap: () {
                           Navigator.of(context).push(
@@ -537,8 +537,8 @@ class HomeDashboardScreen extends ConsumerWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                       textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
                     ),
-                    icon: const Icon(Icons.payment_rounded, size: 14),
-                    label: const Text('Pay Now'),
+                    icon: const Icon(Icons.upload_file_rounded, size: 14),
+                    label: const Text('Upload Proof'),
                     onPressed: () {
                       Navigator.of(context).push(
                         MaterialPageRoute(builder: (context) => const PaymentsScreen()),
