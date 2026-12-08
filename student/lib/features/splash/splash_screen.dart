@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -53,21 +54,29 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with SingleTickerPr
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       try {
         final dio = ref.read(apiClientProvider);
-        final response = await dio.get('/app-version');
-        final data = response.data;
+        final response = await dio.get(
+          '/app-version',
+          options: Options(
+            sendTimeout: const Duration(seconds: 5),
+            receiveTimeout: const Duration(seconds: 5),
+          ),
+        );
+        final dynamic data = response.data;
 
-        final serverVersionStr = data['version'] as String;
-        final downloadUrl = data['download_url'] as String;
-        final forceUpdate = data['force_update'] as bool;
+        if (data is Map && data['version'] is String && data['download_url'] is String && data['force_update'] is bool) {
+          final serverVersionStr = data['version'] as String;
+          final downloadUrl = data['download_url'] as String;
+          final forceUpdate = data['force_update'] as bool;
 
-        // Get local version
-        final packageInfo = await PackageInfo.fromPlatform();
-        final localVersionStr = packageInfo.version;
+          // Get local version
+          final packageInfo = await PackageInfo.fromPlatform();
+          final localVersionStr = packageInfo.version;
 
-        if (_isUpdateRequired(localVersionStr, serverVersionStr)) {
-          if (!mounted) return;
-          _showUpdateDialog(downloadUrl, forceUpdate);
-          return; // Stop navigation
+          if (_isUpdateRequired(localVersionStr, serverVersionStr)) {
+            if (!mounted) return;
+            _showUpdateDialog(downloadUrl, forceUpdate);
+            return; // Stop navigation
+          }
         }
       } catch (e) {
         debugPrint('Version check failed: $e');

@@ -229,15 +229,30 @@ class StudentRepository {
         'confirm_password': confirmPassword,
       });
       if (response.statusCode != 200) {
-        throw Exception(response.data['message'] ?? 'Failed to update password');
+        final dynamic resData = response.data;
+        final msg = (resData is Map && resData['message'] != null)
+            ? resData['message'].toString()
+            : 'Failed to update password';
+        throw Exception(msg);
       }
     } catch (e) {
       if (e is DioException) {
-        final message = e.response?.data?['message'] ??
-            e.response?.data?['errors']?['current_password']?[0] ??
-            e.response?.data?['errors']?['password']?[0] ??
-            e.message;
-        throw Exception(message);
+        final dynamic errData = e.response?.data;
+        dynamic message;
+        if (errData is Map) {
+          message = errData['message'];
+          if (message == null && errData['errors'] is Map) {
+            final errors = errData['errors'] as Map;
+            final cp = errors['current_password'];
+            final pw = errors['password'];
+            if (cp is List && cp.isNotEmpty) {
+              message = cp[0];
+            } else if (pw is List && pw.isNotEmpty) {
+              message = pw[0];
+            }
+          }
+        }
+        throw Exception(message?.toString() ?? e.message ?? 'Failed to update password');
       }
       rethrow;
     }

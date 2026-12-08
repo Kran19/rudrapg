@@ -33,6 +33,7 @@ class _QRScannerGateScreenState extends ConsumerState<QRScannerGateScreen>
     _scannerController = MobileScannerController(
       facing: CameraFacing.back,
       detectionSpeed: DetectionSpeed.normal,
+      formats: const [BarcodeFormat.qrCode],
       returnImage: false,
     );
 
@@ -64,31 +65,62 @@ class _QRScannerGateScreenState extends ConsumerState<QRScannerGateScreen>
 
     try {
       final dio = ref.read(apiClientProvider);
-      final res = await dio.post('/branch/verify-qr', data: {
-        'qr_data': qrPayload,
-      });
+      final res = await dio.post(
+        '/branch/verify-qr',
+        data: {'qr_data': qrPayload},
+        options: Options(
+          sendTimeout: const Duration(seconds: 15),
+          receiveTimeout: const Duration(seconds: 15),
+        ),
+      );
 
-      if (res.data != null && res.data['status'] == 'success') {
-        final branchData = Map<String, dynamic>.from(res.data['data']);
+      final dynamic payload = res.data;
+      if (payload is Map && payload['status'] == 'success' && payload['data'] is Map) {
+        final branchData = Map<String, dynamic>.from(payload['data'] as Map);
         if (mounted) {
-          _showSuccessBottomSheet(branchData);
+          await _showSuccessBottomSheet(branchData);
+        } else {
+          _isProcessing = false;
         }
-      } else {
-        throw Exception(res.data?['message'] ?? 'Invalid Branch QR');
+        return;
       }
+
+      final String serverMsg = (payload is Map && payload['message'] != null)
+          ? payload['message'].toString()
+          : 'Invalid or Inactive Branch QR Code.';
+      throw Exception(serverMsg);
     } catch (e) {
       String msg = 'Invalid or Inactive Branch QR Code.';
-      if (e is DioException && e.response?.data != null) {
-        msg = e.response?.data['message']?.toString() ?? msg;
+      if (e is DioException) {
+        final dynamic errData = e.response?.data;
+        if (errData is Map && errData['message'] != null) {
+          msg = errData['message'].toString();
+        } else if (e.type == DioExceptionType.connectionTimeout ||
+            e.type == DioExceptionType.sendTimeout ||
+            e.type == DioExceptionType.receiveTimeout) {
+          msg = 'Connection timed out while verifying branch. Please check your internet and scan again.';
+        } else if (e.type == DioExceptionType.connectionError) {
+          msg = 'Unable to connect to Rudra PG server. Please check your internet connection and try again.';
+        } else if (e.response?.statusCode != null) {
+          msg = 'Server returned an unexpected error (${e.response!.statusCode}). Please scan a valid Rudra PG branch QR code.';
+        }
+      } else {
+        final raw = e.toString().replaceFirst('Exception: ', '').trim();
+        if (raw.isNotEmpty) {
+          msg = raw;
+        }
       }
+
       if (mounted) {
-        _showErrorDialog(msg);
+        await _showErrorDialog(msg);
+      } else {
+        _isProcessing = false;
       }
     }
   }
 
-  void _showErrorDialog(String message) {
-    showDialog(
+  Future<void> _showErrorDialog(String message) async {
+    await showDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
@@ -115,17 +147,19 @@ class _QRScannerGateScreenState extends ConsumerState<QRScannerGateScreen>
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
             onPressed: () {
               Navigator.of(ctx).pop();
-              setState(() => _isProcessing = false);
             },
             child: const Text('Scan Again', style: TextStyle(color: Colors.white)),
           ),
         ],
       ),
     );
+    if (mounted) {
+      setState(() => _isProcessing = false);
+    }
   }
 
-  void _showSuccessBottomSheet(Map<String, dynamic> branch) {
-    showModalBottomSheet(
+  Future<void> _showSuccessBottomSheet(Map<String, dynamic> branch) async {
+    final bool? shouldProceed = await showModalBottomSheet<bool>(
       context: context,
       backgroundColor: Colors.transparent,
       isDismissible: false,
@@ -176,6 +210,11 @@ class _QRScannerGateScreenState extends ConsumerState<QRScannerGateScreen>
                           ),
                         ],
                       ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.of(ctx).pop(false),
+                      icon: const Icon(Icons.close_rounded, color: AppColors.textSecondary, size: 20),
+                      tooltip: 'Scan Another QR',
                     ),
                   ],
                 ),
@@ -230,12 +269,7 @@ class _QRScannerGateScreenState extends ConsumerState<QRScannerGateScreen>
                   text: 'Proceed to Student Registration',
                   icon: Icons.how_to_reg_rounded,
                   onPressed: () {
-                    Navigator.of(ctx).pop();
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (context) => StudentRegistrationScreen(verifiedBranch: branch),
-                      ),
-                    );
+                    Navigator.of(ctx).pop(true);
                   },
                 ),
               ],
@@ -244,6 +278,18 @@ class _QRScannerGateScreenState extends ConsumerState<QRScannerGateScreen>
         ),
       ),
     );
+
+    if (shouldProceed == true && mounted) {
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (context) => StudentRegistrationScreen(verifiedBranch: branch),
+        ),
+      );
+    }
+
+    if (mounted) {
+      setState(() => _isProcessing = false);
+    }
   }
 
   @override

@@ -24,15 +24,19 @@ class AuthRepository {
       });
 
       if (response.statusCode == 200) {
-        final data = response.data;
-        if (data['data'] != null && data['data']['token'] != null) {
-          await _prefs.setString('auth_token', data['data']['token']);
+        final dynamic data = response.data;
+        if (data is Map && data['data'] is Map && data['data']['token'] != null) {
+          await _prefs.setString('auth_token', data['data']['token'].toString());
           // Could also save user data to prefs if needed
         }
       }
     } on DioException catch (e) {
+      final dynamic errData = e.response?.data;
       if (e.response?.statusCode == 422) {
-        throw Exception(e.response?.data['message'] ?? 'Validation Error');
+        final msg = (errData is Map && errData['message'] != null)
+            ? errData['message'].toString()
+            : 'Validation Error';
+        throw Exception(msg);
       } else if (e.response?.statusCode == 401) {
         throw Exception('Invalid credentials');
       }
@@ -57,13 +61,20 @@ class AuthRepository {
         if (notes != null && notes.isNotEmpty) 'notes': notes,
       });
 
+      final dynamic resData = response.data;
       if (response.statusCode == 200 || response.statusCode == 201) {
-        return response.data['message'] ?? 'Password reset request submitted successfully.';
+        return (resData is Map && resData['message'] != null)
+            ? resData['message'].toString()
+            : 'Password reset request submitted successfully.';
       }
-      throw Exception(response.data['message'] ?? 'Failed to submit password reset request.');
+      final errMsg = (resData is Map && resData['message'] != null)
+          ? resData['message'].toString()
+          : 'Failed to submit password reset request.';
+      throw Exception(errMsg);
     } on DioException catch (e) {
-      if (e.response?.data != null && e.response?.data['message'] != null) {
-        throw Exception(e.response!.data['message']);
+      final dynamic errData = e.response?.data;
+      if (errData is Map && errData['message'] != null) {
+        throw Exception(errData['message'].toString());
       }
       throw Exception('Failed to connect to server. Please try again.');
     }
