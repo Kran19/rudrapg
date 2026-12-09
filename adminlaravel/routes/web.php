@@ -72,6 +72,11 @@ Route::middleware(['auth', 'role:SUPER_ADMIN'])->prefix('super-admin')->name('su
     Route::delete('/finance/{id}', [SuperAdminController::class, 'destroyTransaction'])->name('finance.destroy');
     
     Route::get('/settings', [SuperAdminController::class, 'settings'])->name('settings');
+    Route::get('/sessions', [SuperAdminController::class, 'sessions'])->name('sessions');
+    Route::get('/sessions/data', [SuperAdminController::class, 'sessionsData'])->name('sessions.data');
+    Route::post('/sessions/kill', [SuperAdminController::class, 'killSession'])->name('sessions.kill');
+    Route::post('/sessions/users/{id}/logout-all', [SuperAdminController::class, 'logoutUserSessions'])->name('sessions.logout_user');
+    Route::post('/sessions/logout-all', [SuperAdminController::class, 'logoutAllSessions'])->name('sessions.logout_all');
     Route::get('/password-requests', [SuperAdminController::class, 'passwordRequests'])->name('password_requests');
     Route::post('/password-requests/{id}/reset', [SuperAdminController::class, 'resetPasswordRequest'])->name('password_requests.reset');
     Route::post('/students/{id}/reset-password', [SuperAdminController::class, 'directResetPassword'])->name('students.reset_password');
