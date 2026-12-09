@@ -203,9 +203,11 @@ class SubAdminController extends Controller
                 }
             })->count(),
             'pending_verifications' => RegistrationRequest::whereIn('status', ['PENDING', 'pending'])
+                ->whereHas('student', function ($sq) {
+                    $sq->whereNull('deleted_at');
+                })
                 ->where(function($q) use ($branchId, $branchIds) {
-                    if ($branchId) $q->where('branch_id', $branchId);
-                    else $q->whereIn('branch_id', $branchIds);
+                    $this->applyBranchScope($q, $branchId, $branchIds);
                 })->count()
                 + PaymentProof::whereIn('status', ['PENDING', 'pending'])->whereHas('payment', function($q) use ($branchId, $branchIds) {
                     if ($branchId) $q->where('branch_id', $branchId);
@@ -267,18 +269,23 @@ class SubAdminController extends Controller
 
         $pendingVerifications = RegistrationRequest::with(['student.documents', 'student.room', 'student.bed'])
             ->where('status', 'PENDING')
+            ->whereHas('student', function ($sq) {
+                $sq->whereNull('deleted_at');
+            })
             ->where(function($q) use ($branchId, $branchIds) {
                 $this->applyBranchScope($q, $branchId, $branchIds);
             })
             ->latest()
             ->get()
             ->map(function ($req) {
-                $student = $req->student;
+                $student = $this->resolveRegistrationStudent($req);
+                $roomNumber = $student?->room?->room_number ?? $student?->last_room_number;
+                $bedCode = $student?->bed?->bed_code ?? $student?->last_bed_code;
                 return [
                     'id' => $req->app_reference,
-                    'student_name' => $student ? $student->full_name : 'Applicant',
-                    'phone' => $student ? $student->phone : 'N/A',
-                    'room' => ($student && $student->room ? 'Room '.$student->room->room_number : 'Unassigned').($student && $student->bed ? ' ('.$student->bed->bed_code.')' : ''),
+                    'student_name' => $student && trim((string) $student->full_name) !== '' ? $student->full_name : 'Unlinked Applicant',
+                    'phone' => $student && trim((string) $student->phone) !== '' ? $student->phone : 'N/A',
+                    'room' => ($roomNumber ? 'Room '.$roomNumber : 'Unassigned').($bedCode ? ' ('.$bedCode.')' : ''),
                     'rent' => $student && $student->bed ? '₹'.number_format($student->bed->monthly_rent) : 'N/A',
                     'deposit' => $student && $student->bed ? '₹'.number_format($student->bed->security_deposit) : 'N/A',
                     'date' => $req->created_at ? $req->created_at->format('d M Y') : 'N/A',
@@ -299,19 +306,53 @@ class SubAdminController extends Controller
         return view('sub_admin.dashboard', compact('branchInfo', 'pendingVerifications', 'collectionsTrend', 'branch', 'rooms'));
     }
 
+    protected function resolveRegistrationStudent(RegistrationRequest $req, bool $withDetails = false): ?Student
+    {
+        $student = $req->student;
+        $relations = $withDetails
+            ? ['documents', 'payments.proof', 'room', 'bed', 'roomAllocations.room', 'roomAllocations.bed']
+            : ['room', 'bed'];
+
+        if (!$student && $req->student_id) {
+            $student = Student::withTrashed()->with($relations)->find($req->student_id);
+        }
+
+        if (!$student && !empty($req->app_reference)) {
+            $student = Student::withTrashed()
+                ->with($relations)
+                ->where('app_reference', $req->app_reference)
+                ->first();
+        }
+
+        return $student;
+    }
+
     public function verifications()
     {
         $branch = $this->getActiveBranch();
         $branchIds = $this->getAuthorizedBranchIds();
 
-        $queue = RegistrationRequest::with(['student.documents', 'student.payments.proof', 'student.room', 'student.bed', 'branch'])
+        $queue = RegistrationRequest::with([
+                'student.documents',
+                'student.payments.proof',
+                'student.room',
+                'student.bed',
+                'student.roomAllocations' => function ($q) {
+                    $q->latest('id');
+                },
+                'student.roomAllocations.room',
+                'student.roomAllocations.bed',
+                'branch',
+            ])
             ->where(function($q) use ($branch, $branchIds) {
                 $this->applyBranchScope($q, $branch?->id, $branchIds);
             })
             ->latest()
             ->get()
             ->map(function ($req) {
-                $student = $req->student;
+                $student = $this->resolveRegistrationStudent($req, true);
+                $isStudentDeleted = (bool) ($student && $student->trashed());
+                $isStudentExited = (bool) ($student && strtoupper((string) ($student->status ?? '')) === 'EXITED');
 
                 $profilePhotoDoc = $student ? $student->documents->firstWhere('doc_type', 'PROFILE_PHOTO') : null;
                 $aadhaarFrontDoc = $student ? $student->documents->firstWhere('doc_type', 'AADHAAR_FRONT') : null;
@@ -321,21 +362,32 @@ class SubAdminController extends Controller
                 
                 $latestPayment = $student ? $student->payments->first() : null;
                 $paymentProof = $latestPayment ? $latestPayment->proof : null;
+                $latestAlloc = $student && $student->relationLoaded('roomAllocations')
+                    ? $student->roomAllocations->first()
+                    : null;
 
-                $formatUrl = function (?string $path) {
-                    if (!$path) return null;
-                    if (str_contains($path, 'Exception') || str_contains($path, 'Error') || str_contains($path, 'Failed') || str_contains($path, 'DioException')) return null;
-                    if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://')) return $path;
-                    $cleanPath = ltrim(str_replace('storage/', '', $path), '/');
-                    if (\Illuminate\Support\Facades\Storage::disk('public')->exists($cleanPath)) {
-                        return asset('storage/' . $cleanPath);
-                    }
-                    return null;
-                };
+                $resolvedRoomNumber = $student?->room?->room_number
+                    ?? $student?->last_room_number
+                    ?? $latestAlloc?->room?->room_number;
+                $resolvedBedCode = $student?->bed?->bed_code
+                    ?? $student?->last_bed_code
+                    ?? $latestAlloc?->bed?->bed_code;
+                $resolvedSharingType = $student?->room?->sharing_type
+                    ?? $latestAlloc?->room?->sharing_type
+                    ?? 'Standard';
+
+                $numericRent = $student && $student->bed
+                    ? (float) ($student->bed->monthly_rent ?? 0)
+                    : ($latestAlloc ? (float) ($latestAlloc->monthly_rent ?? 0) : 0.0);
+                $numericDeposit = $student && $student->bed
+                    ? (float) ($student->bed->security_deposit ?? 0)
+                    : ($latestAlloc ? (float) ($latestAlloc->security_deposit ?? 0) : 0.0);
+                $hasRentInfo = ($student && $student->bed) || ($latestAlloc && $numericRent > 0);
+                $hasDepositInfo = ($student && $student->bed) || ($latestAlloc && $numericDeposit > 0);
 
                 $isRejected = strtoupper((string) ($req->status ?? '')) === 'REJECTED'
                     || ($student && strtoupper((string) ($student->status ?? '')) === 'REJECTED');
-                $isKycApproved = !$isRejected && $student && ($student->kyc_status === 'APPROVED' || $student->status === 'KYC_APPROVED' || $student->status === 'BED_ALLOCATED' || $student->status === 'APPROVED');
+                $isKycApproved = !$isRejected && $student && ($student->kyc_status === 'APPROVED' || $student->status === 'KYC_APPROVED' || $student->status === 'BED_ALLOCATED' || $student->status === 'APPROVED' || $isStudentExited);
                 $isBedAssigned = !$isRejected && $student && !is_null($student->bed_id);
                 $isPaymentSubmitted = !$isRejected && (($paymentProof !== null) || ($latestPayment && $latestPayment->status === 'PENDING') || ($student && $student->rent_status === 'UNDER_VERIFICATION'));
                 $isPaymentDone = !$isRejected && (($latestPayment && ($latestPayment->status === 'VERIFIED' || $latestPayment->status === 'PAID')) || ($student && $student->rent_status === 'PAID'));
@@ -344,31 +396,34 @@ class SubAdminController extends Controller
                     'id' => $req->app_reference ?: ('REG-'.str_pad($req->id, 4, '0', STR_PAD_LEFT)),
                     'db_id' => $req->id,
                     'student_id' => $student ? $student->id : null,
-                    'student_name' => $student ? $student->full_name : 'Applicant',
-                    'phone' => $student ? $student->phone : 'N/A',
+                    'student_name' => $student && trim((string) $student->full_name) !== '' ? $student->full_name : 'Unlinked Applicant',
+                    'phone' => $student && trim((string) $student->phone) !== '' ? $student->phone : 'N/A',
                     'email' => $student ? ($student->email ?? 'N/A') : 'N/A',
-                    'aadhaar' => $student ? $student->aadhaar_number : 'N/A',
+                    'aadhaar' => $student ? ($student->aadhaar_number ?? 'N/A') : 'N/A',
                     'pan' => $student ? ($student->pan_number ?? 'N/A') : 'N/A',
                     'secondary_id_type' => $panCardDoc?->doc_type,
                     'secondary_id_label' => $this->formatSecondaryIdLabel($panCardDoc),
                     'parent_name' => $student ? ($student->parent_name ?? 'N/A') : 'N/A',
                     'parent_phone' => $student ? ($student->parent_phone ?? 'N/A') : 'N/A',
                     'address' => $student ? ($student->current_address ?? 'N/A') : 'N/A',
-                    'room_number' => $student && $student->room ? $student->room->room_number : 'Pending',
-                    'bed_code' => $student && $student->bed ? $student->bed->bed_code : 'Pending',
-                    'sharing_type' => $student && $student->room ? $student->room->sharing_type : 'Standard',
-                    'rent' => $student && $student->bed ? '₹'.number_format($student->bed->monthly_rent) : 'Pending Room Allocation',
-                    'deposit' => $student && $student->bed ? '₹'.number_format($student->bed->security_deposit) : 'Pending Room Allocation',
-                    'numeric_rent' => $student && $student->bed ? (float)($student->bed->monthly_rent ?? 0) : 0,
-                    'numeric_deposit' => $student && $student->bed ? (float)($student->bed->security_deposit ?? 0) : 0,
+                    'room_number' => $resolvedRoomNumber ?: 'Pending',
+                    'bed_code' => $resolvedBedCode ?: 'Pending',
+                    'sharing_type' => $resolvedSharingType,
+                    'rent' => $hasRentInfo ? '₹'.number_format($numericRent) : 'Pending Room Allocation',
+                    'deposit' => $hasDepositInfo ? '₹'.number_format($numericDeposit) : 'Pending Room Allocation',
+                    'numeric_rent' => $numericRent,
+                    'numeric_deposit' => $numericDeposit,
                     'date' => $req->created_at ? $req->created_at->format('d M Y') : 'N/A',
-                    'status' => $isRejected ? 'REJECTED' : ($req->status == 'PENDING' ? 'Pending Verification' : $req->status),
+                    'status' => $isRejected ? 'REJECTED' : ($isStudentDeleted ? 'ARCHIVED' : ($isStudentExited ? 'EXITED' : ($req->status == 'PENDING' ? 'Pending Verification' : $req->status))),
                     'rejection_reason' => $req->rejection_reason ?? '',
                     'processed_at' => $req->processed_at ? $req->processed_at->format('d M Y, h:i A') : null,
+                    'deleted_at' => $isStudentDeleted && $student->deleted_at ? $student->deleted_at->format('d M Y, h:i A') : null,
                     'kyc_status' => $student ? $student->kyc_status : 'PENDING',
                     'rent_status' => $student ? $student->rent_status : 'NOT_APPLICABLE',
                     'deposit_status' => $student ? $student->deposit_status : 'NOT_APPLICABLE',
                     'student_status' => $student ? $student->status : 'PENDING_APPROVAL',
+                    'is_student_deleted' => $isStudentDeleted,
+                    'is_student_exited' => $isStudentExited,
                     'is_rejected' => $isRejected,
                     'is_kyc_approved' => $isKycApproved,
                     'is_bed_assigned' => $isBedAssigned,
@@ -426,11 +481,17 @@ class SubAdminController extends Controller
             return response()->json(['status' => 'error', 'message' => 'Unauthorized action: You do not have permission to manage records for this branch.'], 403);
         }
 
-        DB::transaction(function () use ($requestRecord) {
+        $student = $this->resolveRegistrationStudent($requestRecord);
+        if (!$student) {
+            return response()->json(['status' => 'error', 'message' => 'Applicant profile not found.'], 404);
+        }
+        if ($student->trashed()) {
+            return response()->json(['status' => 'error', 'message' => 'This resident profile is archived/deleted. Please click "Restore Profile" first before approving KYC.'], 422);
+        }
+
+        DB::transaction(function () use ($requestRecord, $student) {
             $requestRecord->update(['status' => 'KYC_APPROVED', 'processed_by' => Auth::id()]);
-            if ($student = $requestRecord->student) {
-                $student->update(['kyc_status' => 'APPROVED', 'status' => 'KYC_APPROVED']);
-            }
+            $student->update(['kyc_status' => 'APPROVED', 'status' => 'KYC_APPROVED']);
         });
 
         AuditLog::create([
@@ -454,8 +515,14 @@ class SubAdminController extends Controller
             return response()->json(['status' => 'error', 'message' => 'Unauthorized action: You do not have permission to manage records for this branch.'], 403);
         }
         
-        $student = $requestRecord->student;
-        if (!$student || ($student->kyc_status !== 'APPROVED' && $student->status !== 'KYC_APPROVED' && $student->status !== 'BED_ALLOCATED' && $student->status !== 'APPROVED')) {
+        $student = $this->resolveRegistrationStudent($requestRecord);
+        if (!$student) {
+            return response()->json(['status' => 'error', 'message' => 'Applicant profile not found.'], 404);
+        }
+        if ($student->trashed()) {
+            return response()->json(['status' => 'error', 'message' => 'This resident profile is archived/deleted. Please click "Restore Profile" first before assigning a bed.'], 422);
+        }
+        if ($student->kyc_status !== 'APPROVED' && $student->status !== 'KYC_APPROVED' && $student->status !== 'BED_ALLOCATED' && $student->status !== 'APPROVED') {
             return response()->json(['status' => 'error', 'message' => 'Cannot assign Bed. Complete Step 1 (KYC Document Verification) first.'], 422);
         }
 
@@ -545,9 +612,12 @@ class SubAdminController extends Controller
             return response()->json(['status' => 'error', 'message' => 'Unauthorized action: You do not have permission to manage records for this branch.'], 403);
         }
 
-        $student = $requestRecord->student;
+        $student = $this->resolveRegistrationStudent($requestRecord);
         if (!$student) {
             return response()->json(['status' => 'error', 'message' => 'Student record not found for this request.'], 404);
+        }
+        if ($student->trashed()) {
+            return response()->json(['status' => 'error', 'message' => 'This resident profile is archived/deleted. Please click "Restore Profile" first before editing amounts.'], 422);
         }
 
         $validated = $request->validate([
@@ -615,9 +685,12 @@ class SubAdminController extends Controller
             return response()->json(['status' => 'error', 'message' => 'Unauthorized action: You do not have permission to manage records for this branch.'], 403);
         }
 
-        $student = $requestRecord->student;
+        $student = $this->resolveRegistrationStudent($requestRecord);
         if (!$student) {
             return response()->json(['status' => 'error', 'message' => 'Applicant profile not found.'], 404);
+        }
+        if ($student->trashed()) {
+            return response()->json(['status' => 'error', 'message' => 'This resident profile is archived/deleted. Please click "Restore Profile" first before completing approval.'], 422);
         }
 
         // Auto-assign first available bed if not yet allocated (scoped strictly to student's branch)
@@ -746,7 +819,7 @@ class SubAdminController extends Controller
                 'processed_at' => now(),
             ]);
 
-            if ($student = $requestRecord->student) {
+            if ($student = $this->resolveRegistrationStudent($requestRecord)) {
                 $bedIdsToRelease = collect();
                 if ($student->bed_id) {
                     $bedIdsToRelease->push($student->bed_id);
@@ -838,6 +911,49 @@ class SubAdminController extends Controller
             'message' => $releasedBedLabel
                 ? 'Application rejected and '.$releasedBedLabel.' has been released back to Available.'
                 : 'Application rejected successfully.',
+        ]);
+    }
+
+    public function restoreVerificationStudent($id)
+    {
+        $requestRecord = $this->findRegistrationRequest($id);
+        if (!in_array($requestRecord->branch_id, $this->getAuthorizedBranchIds())) {
+            return response()->json(['status' => 'error', 'message' => 'Unauthorized action: You do not have permission to manage records for this branch.'], 403);
+        }
+
+        $student = $this->resolveRegistrationStudent($requestRecord);
+        if (!$student) {
+            return response()->json(['status' => 'error', 'message' => 'No underlying resident profile exists for this registration record.'], 404);
+        }
+
+        DB::transaction(function () use ($requestRecord, $student) {
+            if ($student->trashed()) {
+                $student->restore();
+            }
+
+            if ($student->user_id) {
+                $user = User::withTrashed()->find($student->user_id);
+                if ($user && $user->trashed()) {
+                    $user->restore();
+                }
+            }
+
+            if ((int) $requestRecord->student_id !== (int) $student->id) {
+                $requestRecord->update(['student_id' => $student->id]);
+            }
+        });
+
+        AuditLog::create([
+            'user_id' => Auth::id(),
+            'action' => 'Restored Archived Student Profile from Verification Desk: '.$student->full_name.' ('.($requestRecord->app_reference ?: '#'.$requestRecord->id).')',
+            'module' => 'VERIFICATION',
+            'record_id' => $requestRecord->id,
+            'ip_address' => request()->ip(),
+        ]);
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Resident profile for '.$student->full_name.' restored cleanly without data loss.',
         ]);
     }
 
@@ -1082,12 +1198,15 @@ class SubAdminController extends Controller
                     $statusLabel = 'Rejected';
                 }
 
+                $resolvedRoom = $payment->student?->room?->room_number ?? $payment->student?->last_room_number;
+                $resolvedBed = $payment->student?->bed?->bed_code ?? $payment->student?->last_bed_code;
+
                 return [
                     'id' => $payment->id,
-                    'resident_id' => $payment->student ? $payment->student->app_reference : 'N/A',
+                    'resident_id' => $payment->student ? ($payment->student->app_reference ?? 'N/A') : 'N/A',
                     'student_id' => $payment->student_id,
                     'student_name' => $payment->student ? $payment->student->full_name : 'Resident',
-                    'room' => $payment->student && $payment->student->room ? $payment->student->room->room_number.' ('.($payment->student->bed ? $payment->student->bed->bed_code : 'Unassigned').')' : 'Unassigned',
+                    'room' => $resolvedRoom ? $resolvedRoom.' ('.($resolvedBed ?: 'Unassigned').')' : 'Unassigned',
                     'rent' => '₹'.number_format($amountPaid),
                     'amount' => $amountPaid,
                     'total_due' => $totalDue,
@@ -2388,6 +2507,9 @@ class SubAdminController extends Controller
         })->count();
 
         $pendingRegs = RegistrationRequest::whereIn('status', ['PENDING', 'pending'])
+            ->whereHas('student', function ($sq) {
+                $sq->whereNull('deleted_at');
+            })
             ->where(function($q) use ($branchId, $branchIds) {
                 $this->applyBranchScope($q, $branchId, $branchIds);
             })->count();
@@ -3058,8 +3180,11 @@ class SubAdminController extends Controller
             if ($student->trashed()) {
                 $student->restore();
             }
-            if ($student->user && $student->user->trashed()) {
-                $student->user->restore();
+            if ($student->user_id) {
+                $linkedUser = User::withTrashed()->find($student->user_id);
+                if ($linkedUser && $linkedUser->trashed()) {
+                    $linkedUser->restore();
+                }
             }
             $student->update([
                 'status' => 'APPROVED',

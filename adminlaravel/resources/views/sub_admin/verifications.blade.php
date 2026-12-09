@@ -49,6 +49,8 @@
                     <option value="">All Statuses</option>
                     <option value="PENDING">Pending / In Progress</option>
                     <option value="APPROVED">Complete & Active</option>
+                    <option value="EXITED">Left PG (Exited)</option>
+                    <option value="ARCHIVED">Archived / Deleted</option>
                     <option value="REJECTED">Rejected</option>
                 </select>
             </div>
@@ -93,8 +95,25 @@
                 </div>
             </template>
 
+            <!-- Archived / Soft-Deleted Banner -->
+            <template x-if="activeStudent.is_student_deleted && !activeStudent.is_rejected">
+                <div class="px-6 py-3 bg-amber-50 dark:bg-amber-950/60 border-b border-amber-200 dark:border-amber-900 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div class="flex items-center gap-2 text-amber-800 dark:text-amber-200 font-bold">
+                        <i class="fa-solid fa-box-archive text-base text-amber-600 dark:text-amber-400"></i>
+                        <span>Resident Profile Archived (Soft-Deleted)</span>
+                        <span class="font-normal text-amber-700 dark:text-amber-300">— All contact, KYC, and payment data is preserved. Restore the profile to resume verification.</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span x-show="activeStudent.deleted_at" class="text-[11px] font-medium text-amber-600 dark:text-amber-400" x-text="'Archived on: ' + activeStudent.deleted_at"></span>
+                        <button type="button" @click.stop="restoreDeletedStudent(activeStudent)" class="px-3 py-1 bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold rounded-lg transition-colors cursor-pointer">
+                            <i class="fa-solid fa-rotate-left mr-1"></i> Restore Profile
+                        </button>
+                    </div>
+                </div>
+            </template>
+
             <!-- Sequential Step Progression Stepper Bar -->
-            <div x-show="!activeStudent.is_rejected" class="px-6 py-2.5 bg-slate-100 dark:bg-slate-900/90 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs font-semibold">
+            <div x-show="!activeStudent.is_rejected && !activeStudent.is_student_deleted" class="px-6 py-2.5 bg-slate-100 dark:bg-slate-900/90 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs font-semibold">
                 <div class="flex items-center gap-1.5" :class="activeStudent.is_kyc_approved ? 'text-emerald-600 dark:text-emerald-400' : 'text-blue-600 dark:text-blue-400'">
                     <i class="fa-solid" :class="activeStudent.is_kyc_approved ? 'fa-circle-check text-emerald-500' : 'fa-circle-dot text-blue-500'"></i>
                     <span>Step 1: KYC Audit</span>
@@ -458,7 +477,26 @@
                     </div>
                 </template>
 
-                <template x-if="!activeStudent.is_rejected">
+                <template x-if="activeStudent.is_student_deleted && !activeStudent.is_rejected">
+                    <div class="w-full flex flex-wrap items-center justify-between gap-3">
+                        <button type="button" @click.stop="rejectBooking(activeStudent)" 
+                                class="px-4 py-2 text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-900/30 border border-rose-200 dark:border-rose-900 rounded-xl transition-colors cursor-pointer">
+                            <i class="fa-solid fa-xmark mr-1"></i> Reject Application
+                        </button>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" @click.stop="restoreDeletedStudent(activeStudent)"
+                                    class="px-4 py-2 text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white rounded-xl transition-colors shadow-xs cursor-pointer">
+                                <i class="fa-solid fa-rotate-left mr-1"></i> Restore Resident Profile
+                            </button>
+                            <button type="button" @click="verifyModalOpen = false"
+                                    class="px-4 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 rounded-xl transition-colors cursor-pointer">
+                                Close
+                            </button>
+                        </div>
+                    </div>
+                </template>
+
+                <template x-if="!activeStudent.is_rejected && !activeStudent.is_student_deleted">
                     <div class="w-full flex flex-wrap items-center justify-between gap-3">
                         <button type="button" @click.stop="rejectBooking(activeStudent)" 
                                 class="px-4 py-2 text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-900/30 border border-rose-200 dark:border-rose-900 rounded-xl transition-colors cursor-pointer">
@@ -539,7 +577,14 @@
                 return "<code class='bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 px-2 py-0.5 rounded text-xs font-mono border border-slate-200 dark:border-slate-700'>" + escHtml(cell.getValue()) + "</code>";
             }},
             {title: "Student Name", field: "student_name", minWidth: 160, formatter: function(cell){
-                return "<strong class='text-slate-900 dark:text-slate-100'>" + escHtml(cell.getValue()) + "</strong>";
+                var row = cell.getRow().getData();
+                var nameHtml = "<strong class='text-slate-900 dark:text-slate-100'>" + escHtml(cell.getValue()) + "</strong>";
+                if (row.is_student_deleted) {
+                    nameHtml += " <span class='inline-block ml-1 px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300'>Archived</span>";
+                } else if (row.is_student_exited) {
+                    nameHtml += " <span class='inline-block ml-1 px-1.5 py-0.5 text-[10px] font-bold rounded bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200'>Left PG</span>";
+                }
+                return nameHtml;
             }},
             {title: "Phone", field: "phone", minWidth: 130},
             {title: "Requested Bed", field: "bed_code", minWidth: 160, formatter: function(cell){
@@ -570,6 +615,10 @@
                 var row = cell.getRow().getData();
                 if (row.is_rejected || val === "REJECTED" || val === "Rejected") {
                     return '<span class="bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300 text-xs font-bold px-2.5 py-1 rounded-full"><i class="fa-solid fa-circle-xmark"></i> Rejected</span>';
+                } else if (row.is_student_deleted || val === "ARCHIVED") {
+                    return '<span class="bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 text-xs font-bold px-2.5 py-1 rounded-full"><i class="fa-solid fa-box-archive"></i> Archived / Deleted</span>';
+                } else if (row.is_student_exited || val === "EXITED") {
+                    return '<span class="bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200 text-xs font-bold px-2.5 py-1 rounded-full"><i class="fa-solid fa-right-from-bracket"></i> Left PG (Exited)</span>';
                 } else if (row.is_payment_done || val === "Approved" || val === "APPROVED") {
                     return '<span class="bg-emerald-100 text-emerald-700 text-xs font-bold px-2.5 py-1 rounded-full"><i class="fa-solid fa-circle-check"></i> Complete & Active</span>';
                 } else if (row.is_payment_submitted) {
@@ -601,10 +650,14 @@
             }
             if (statusVal === "REJECTED") {
                 return !!(data.is_rejected || data.status === "REJECTED");
+            } else if (statusVal === "ARCHIVED") {
+                return !data.is_rejected && !!(data.is_student_deleted || data.status === "ARCHIVED");
+            } else if (statusVal === "EXITED") {
+                return !data.is_rejected && !data.is_student_deleted && !!(data.is_student_exited || data.status === "EXITED");
             } else if (statusVal === "APPROVED") {
-                return !data.is_rejected && !!(data.is_payment_done || data.status === "APPROVED" || data.status === "Approved");
+                return !data.is_rejected && !data.is_student_deleted && !data.is_student_exited && !!(data.is_payment_done || data.status === "APPROVED" || data.status === "Approved");
             } else if (statusVal === "PENDING") {
-                return !data.is_rejected && !(data.is_payment_done || data.status === "APPROVED" || data.status === "Approved");
+                return !data.is_rejected && !data.is_student_deleted && !data.is_student_exited && !(data.is_payment_done || data.status === "APPROVED" || data.status === "Approved");
             }
             return true;
         });
@@ -857,6 +910,48 @@
                 })
                 .catch(err => {
                     toastr.error(err.message || "Failed to reject application.");
+                });
+            }
+        });
+    }
+
+    function restoreDeletedStudent(student) {
+        var targetId = student ? (student.db_id || student.id) : null;
+        if (!targetId) {
+            toastr.error("Unable to identify this application record. Please refresh and try again.");
+            return;
+        }
+
+        Swal.fire({
+            title: 'Restore Resident Profile?',
+            text: 'Restoring ' + (student.student_name || 'this resident') + ' will make their profile and login active again with all existing KYC and payment records intact.',
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonColor: '#D97706',
+            confirmButtonText: 'Yes, Restore Profile',
+            cancelButtonText: 'Cancel'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                fetch(appUrl("sub-admin/verifications/" + encodeURIComponent(targetId) + "/restore"), {
+                    method: "POST",
+                    headers: {
+                        "X-CSRF-TOKEN": "{{ csrf_token() }}",
+                        "Content-Type": "application/json",
+                        "Accept": "application/json"
+                    }
+                })
+                .then(parseVerificationResponse)
+                .then(data => {
+                    if (data.status === "success") {
+                        toastr.success(data.message || "Resident profile restored.");
+                        window.dispatchEvent(new CustomEvent('close-verify-modal'));
+                        setTimeout(() => window.location.reload(), 900);
+                    } else {
+                        toastr.error(data.message || "Failed to restore resident profile.");
+                    }
+                })
+                .catch(err => {
+                    toastr.error(err.message || "Failed to restore resident profile.");
                 });
             }
         });

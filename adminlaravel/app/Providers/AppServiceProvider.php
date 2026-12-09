@@ -73,9 +73,10 @@ class AppServiceProvider extends ServiceProvider
                 }
             };
 
-            // Get pending registration requests
+            // Get pending registration requests (active non-deleted students only)
             $pendingRegistrations = \App\Models\RegistrationRequest::with(['student', 'branch'])
                 ->whereIn('status', ['PENDING', 'pending'])
+                ->whereHas('student', fn ($sq) => $sq->whereNull('deleted_at'))
                 ->tap(fn ($q) => $scopeBranch($q))
                 ->latest()
                 ->take(5)
@@ -137,7 +138,7 @@ class AppServiceProvider extends ServiceProvider
             $notifications = array_slice($notifications, 0, 5);
 
             $view->with('systemNotifications', $notifications);
-            $view->with('pendingRegistrationCount', \App\Models\RegistrationRequest::whereIn('status', ['PENDING', 'pending'])->tap(fn ($q) => $scopeBranch($q))->count());
+            $view->with('pendingRegistrationCount', \App\Models\RegistrationRequest::whereIn('status', ['PENDING', 'pending'])->whereHas('student', fn ($sq) => $sq->whereNull('deleted_at'))->tap(fn ($q) => $scopeBranch($q))->count());
             $view->with('pendingPaymentCount', \App\Models\PaymentProof::whereIn('status', ['PENDING', 'pending'])->whereHas('payment', fn ($q) => $scopeBranch($q))->count());
             $view->with('pendingComplaintsCount', \App\Models\Complaint::whereNotIn('status', ['RESOLVED', 'CLOSED', 'Resolved', 'Solved'])->tap(fn ($q) => $scopeBranch($q))->count());
         });

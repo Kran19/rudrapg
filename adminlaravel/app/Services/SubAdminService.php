@@ -23,6 +23,7 @@ class SubAdminService
         return RegistrationRequest::with(['student.documents', 'student.room', 'student.bed', 'branch'])
             ->whereIn('branch_id', $branchIds)
             ->where('status', 'PENDING')
+            ->whereHas('student', fn ($sq) => $sq->whereNull('deleted_at'))
             ->latest()
             ->get();
     }
@@ -44,6 +45,9 @@ class SubAdminService
             $req = RegistrationRequest::findOrFail($requestId);
             $this->assertBranchAuthorized($subAdmin, (int) $req->branch_id);
             $student = $req->student;
+            if (!$student || $student->trashed()) {
+                abort(422, 'Resident profile is archived/deleted. Please restore the profile before approving.');
+            }
 
             $room = Room::where('branch_id', $req->branch_id)->findOrFail($data['room_id']);
             $bed = Bed::where('room_id', $room->id)->findOrFail($data['bed_id']);
@@ -102,41 +106,43 @@ class SubAdminService
             $student = $req->student;
 
             $bedIdsToRelease = collect();
-            if ($student->bed_id) {
-                $bedIdsToRelease->push($student->bed_id);
-            }
-
-            $activeAllocations = RoomAllocation::where('student_id', $student->id)
-                ->where('status', 'ACTIVE')
-                ->get();
-            foreach ($activeAllocations as $alloc) {
-                if ($alloc->bed_id) {
-                    $bedIdsToRelease->push($alloc->bed_id);
+            if ($student) {
+                if ($student->bed_id) {
+                    $bedIdsToRelease->push($student->bed_id);
                 }
-                $alloc->update([
-                    'status' => 'CANCELLED',
-                    'end_date' => now()->toDateString(),
+
+                $activeAllocations = RoomAllocation::where('student_id', $student->id)
+                    ->where('status', 'ACTIVE')
+                    ->get();
+                foreach ($activeAllocations as $alloc) {
+                    if ($alloc->bed_id) {
+                        $bedIdsToRelease->push($alloc->bed_id);
+                    }
+                    $alloc->update([
+                        'status' => 'CANCELLED',
+                        'end_date' => now()->toDateString(),
+                    ]);
+                }
+
+                $student->update([
+                    'status' => 'REJECTED',
+                    'kyc_status' => 'REJECTED',
+                    'rent_status' => 'REJECTED',
+                    'deposit_status' => 'REJECTED',
+                    'rent_balance_due' => 0,
+                    'deposit_balance_due' => 0,
+                    'room_id' => null,
+                    'bed_id' => null,
                 ]);
-            }
 
-            $student->update([
-                'status' => 'REJECTED',
-                'kyc_status' => 'REJECTED',
-                'rent_status' => 'REJECTED',
-                'deposit_status' => 'REJECTED',
-                'rent_balance_due' => 0,
-                'deposit_balance_due' => 0,
-                'room_id' => null,
-                'bed_id' => null,
-            ]);
-
-            foreach ($bedIdsToRelease->unique()->filter() as $bedId) {
-                $otherOccupantExists = Student::where('bed_id', $bedId)
-                    ->where('id', '!=', $student->id)
-                    ->whereNotIn('status', ['REJECTED', 'EXITED'])
-                    ->exists();
-                if (!$otherOccupantExists) {
-                    Bed::where('id', $bedId)->update(['status' => 'AVAILABLE']);
+                foreach ($bedIdsToRelease->unique()->filter() as $bedId) {
+                    $otherOccupantExists = Student::where('bed_id', $bedId)
+                        ->where('id', '!=', $student->id)
+                        ->whereNotIn('status', ['REJECTED', 'EXITED'])
+                        ->exists();
+                    if (!$otherOccupantExists) {
+                        Bed::where('id', $bedId)->update(['status' => 'AVAILABLE']);
+                    }
                 }
             }
 
@@ -148,13 +154,15 @@ class SubAdminService
             ]);
 
             // Create Notification for Student with mandatory rejection reason
-            Notification::create([
-                'user_id' => $student->user_id,
-                'title' => 'Registration Request Rejected',
-                'body' => 'Your registration ('.$req->app_reference.') was not approved. Remarks: '.$reason,
-                'type' => 'REGISTRATION',
-                'read_at' => null,
-            ]);
+            if ($student && $student->user_id) {
+                Notification::create([
+                    'user_id' => $student->user_id,
+                    'title' => 'Registration Request Rejected',
+                    'body' => 'Your registration ('.$req->app_reference.') was not approved. Remarks: '.$reason,
+                    'type' => 'REGISTRATION',
+                    'read_at' => null,
+                ]);
+            }
 
             return $req;
         });

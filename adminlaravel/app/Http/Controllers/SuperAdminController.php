@@ -51,7 +51,9 @@ class SuperAdminController extends Controller
             'revenue_change' => $revenueChange,
             'occupancy_rate' => $totalBeds > 0 ? round(($occupiedBeds / $totalBeds) * 100, 1).'%' : '0%',
             'active_branches' => Branch::where('status', 'ACTIVE')->count(),
-            'pending_approvals' => RegistrationRequest::where('status', 'PENDING')->count(),
+            'pending_approvals' => RegistrationRequest::where('status', 'PENDING')
+                ->whereHas('student', fn ($sq) => $sq->whereNull('deleted_at'))
+                ->count(),
             'total_branches' => Branch::count(),
             'total_students' => Student::where('status', 'APPROVED')->count(),
             'total_rooms' => Room::count(),
@@ -1088,10 +1090,55 @@ class SuperAdminController extends Controller
 
     public function destroyStudent($id)
     {
-        $student = Student::findOrFail($id);
+        $student = Student::with(['room', 'bed', 'user'])->findOrFail($id);
         
         DB::transaction(function () use ($student) {
+            $lastRoom = $student->room?->room_number ?? $student->last_room_number;
+            $lastBed = $student->bed?->bed_code ?? $student->last_bed_code;
+
+            $bedIdsToRelease = collect();
+            if ($student->bed_id) {
+                $bedIdsToRelease->push($student->bed_id);
+            }
+
+            $activeAllocs = RoomAllocation::where('student_id', $student->id)
+                ->where('status', 'ACTIVE')
+                ->get();
+            foreach ($activeAllocs as $alloc) {
+                if ($alloc->bed_id) {
+                    $bedIdsToRelease->push($alloc->bed_id);
+                }
+                $alloc->update([
+                    'status' => 'COMPLETED',
+                    'end_date' => now()->toDateString(),
+                ]);
+            }
+
+            $student->update([
+                'room_id' => null,
+                'bed_id' => null,
+                'last_room_number' => $lastRoom,
+                'last_bed_code' => $lastBed,
+                'exit_date' => $student->exit_date ?? now()->toDateString(),
+                'exit_reason' => $student->exit_reason ?? 'Archived by Admin',
+            ]);
+
+            foreach ($bedIdsToRelease->unique()->filter() as $bedId) {
+                $otherOccupantExists = Student::where('bed_id', $bedId)
+                    ->where('id', '!=', $student->id)
+                    ->whereNotIn('status', ['REJECTED', 'EXITED'])
+                    ->exists();
+                if (!$otherOccupantExists) {
+                    $bed = Bed::find($bedId);
+                    if ($bed) {
+                        $bed->update(['status' => 'AVAILABLE']);
+                    }
+                }
+            }
+
             if ($student->user) {
+                $student->user->tokens()->delete();
+                $student->user->forceFill(['remember_token' => null])->save();
                 $student->user->delete();
             }
             $student->delete();
@@ -1107,7 +1154,7 @@ class SuperAdminController extends Controller
 
         return response()->json([
             'status' => 'success',
-            'message' => 'Student record deleted successfully.',
+            'message' => 'Student record archived successfully.',
         ]);
     }
 
@@ -1334,7 +1381,9 @@ class SuperAdminController extends Controller
     public function getSidebarCounts()
     {
         return response()->json([
-            'pending_registrations' => \App\Models\RegistrationRequest::whereIn('status', ['PENDING', 'pending'])->count(),
+            'pending_registrations' => \App\Models\RegistrationRequest::whereIn('status', ['PENDING', 'pending'])
+                ->whereHas('student', fn ($sq) => $sq->whereNull('deleted_at'))
+                ->count(),
             'pending_payments' => \App\Models\PaymentProof::whereIn('status', ['PENDING', 'pending'])->count(),
             'pending_complaints' => \App\Models\Complaint::whereNotIn('status', ['RESOLVED', 'CLOSED', 'Resolved', 'Solved'])->count(),
             'pending_password_resets' => \App\Models\PasswordResetRequest::where('status', 'PENDING')->count(),
@@ -1800,8 +1849,11 @@ class SuperAdminController extends Controller
             if ($student->trashed()) {
                 $student->restore();
             }
-            if ($student->user && $student->user->trashed()) {
-                $student->user->restore();
+            if ($student->user_id) {
+                $linkedUser = User::withTrashed()->find($student->user_id);
+                if ($linkedUser && $linkedUser->trashed()) {
+                    $linkedUser->restore();
+                }
             }
             $student->update([
                 'status' => 'APPROVED',

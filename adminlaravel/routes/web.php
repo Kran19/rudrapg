@@ -89,6 +89,7 @@ Route::middleware(['auth', 'role:SUPER_ADMIN,SUB_ADMIN'])->prefix('sub-admin')->
     Route::post('/verifications/{id}/update-amounts', [SubAdminController::class, 'updateVerificationAmounts'])->name('verifications.update_amounts');
     Route::post('/verifications/{id}/approve', [SubAdminController::class, 'approveVerification'])->name('verifications.approve');
     Route::post('/verifications/{id}/reject', [SubAdminController::class, 'rejectVerification'])->name('verifications.reject');
+    Route::post('/verifications/{id}/restore', [SubAdminController::class, 'restoreVerificationStudent'])->name('verifications.restore');
     
     Route::get('/bed-map', [SubAdminController::class, 'bedMap'])->name('bed_map');
     Route::post('/rooms/{id}/update', [SubAdminController::class, 'updateRoom'])->name('rooms.update');
