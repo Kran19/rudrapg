@@ -68,9 +68,15 @@ final apiClientProvider = Provider<Dio>((ref) {
       return handler.next(options);
     },
     onError: (DioException e, handler) async {
-      // Handle 401 Unauthorized globally: only wipe session if user is actually authenticated
-      // and server explicitly rejected the token as invalid or revoked
-      if (e.response?.statusCode == 401) {
+      // Handle 401 Unauthorized or 403 suspended/inactive session: clear stored token
+      final statusCode = e.response?.statusCode;
+      final respMsg = (e.response?.data is Map)
+          ? (e.response!.data['message']?.toString().toLowerCase() ?? '')
+          : '';
+      final isRevokedOrSuspended = statusCode == 401 ||
+          (statusCode == 403 &&
+              (respMsg.contains('suspended') || respMsg.contains('inactive')));
+      if (isRevokedOrSuspended) {
         final path = e.requestOptions.path;
         if (!path.contains('/auth/login') && !path.contains('/branch/')) {
           await prefs.remove('auth_token');

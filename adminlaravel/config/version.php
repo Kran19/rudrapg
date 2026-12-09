@@ -12,7 +12,7 @@ return [
     |
     */
 
-    'android_version' => '1.0.6',
+    'android_version' => '1.0.7',
     'download_url' => 'https://play.google.com/store/apps/details?id=com.emperorsmartsolutions.rudrapg',
     'force_update' => false,
 ];
