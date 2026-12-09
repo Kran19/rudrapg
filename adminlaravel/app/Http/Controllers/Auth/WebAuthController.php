@@ -83,6 +83,8 @@ class WebAuthController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
+        app(\App\Services\SessionMonitorService::class)->broadcastSnapshot();
+
         return redirect()->route('login')->with('success', 'You have been signed out successfully.');
     }
 

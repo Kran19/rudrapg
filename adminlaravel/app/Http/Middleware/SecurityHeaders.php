@@ -30,7 +30,7 @@ class SecurityHeaders
                 "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com https://unpkg.com https://fonts.bunny.net",
                 "font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com https://fonts.bunny.net",
                 "img-src 'self' data: blob: https://images.unsplash.com https://api.qrserver.com",
-                "connect-src 'self'",
+                "connect-src 'self' wss: ws:",
             ];
             if ($request->isSecure()) {
                 $cspDirectives[] = 'upgrade-insecure-requests';

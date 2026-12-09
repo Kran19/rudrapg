@@ -15,19 +15,23 @@
                 <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">
                     Zero Data Loss Safe
                 </span>
+                <span id="ws-status-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300 inline-flex items-center gap-1.5">
+                    <span id="ws-status-dot" class="w-2 h-2 rounded-full bg-blue-500 animate-pulse"></span>
+                    <span id="ws-status-text">{{ !empty($reverbConfig['enabled']) ? 'Connecting WebSocket...' : 'Live 1s Sync' }}</span>
+                </span>
                 <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300">
-                    <i class="fa-solid fa-circle text-[7px] text-emerald-500 mr-1"></i>
+                    <i class="fa-regular fa-clock text-[10px] text-slate-400 mr-1"></i>
                     Live Sync: <span id="sessions-last-synced">{{ $summary['server_time_ist'] ?? '' }}</span>
                 </span>
             </div>
             <p class="text-xs text-slate-500 dark:text-slate-400">
-                100% live data from active encrypted session store (<span class="font-mono font-semibold">{{ $summary['session_driver'] }}</span>) &amp; Sanctum token table. Killing a session only signs out that device — user, resident, KYC, and payment records are never modified or deleted.
+                100% live 1-second real-time stream from active encrypted session store (<span class="font-mono font-semibold">{{ $summary['session_driver'] }}</span>) &amp; Sanctum token table. Killing a session only signs out that device — user, resident, KYC, and payment records are never modified or deleted.
             </p>
         </div>
         <div class="flex flex-wrap items-center gap-2.5 shrink-0">
             <label class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300 cursor-pointer select-none">
                 <input type="checkbox" id="auto-refresh-toggle" checked class="rounded border-slate-300 text-blue-600 focus:ring-blue-500">
-                <span>Auto-Refresh (30s)</span>
+                <span>Live 1s Updates</span>
             </label>
             <button type="button" id="refresh-sessions-btn"
                     class="px-4 py-2.5 text-xs font-bold rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-all flex items-center gap-2 cursor-pointer">
@@ -259,12 +263,20 @@
 @endsection
 
 @section('scripts')
+<script src="https://cdn.jsdelivr.net/npm/pusher-js@8.3.0/dist/web/pusher.min.js"></script>
 <script>
     var allUsersData = @json($usersSessions);
     var allSessionsData = @json($activeSessions);
+    var lastDataHash = @json($initialDataHash ?? '');
+    var currentSessionRef = @json($currentSessionRef ?? '');
+    var reverbConfig = @json($reverbConfig ?? ['enabled' => false]);
     var selectedSessionUserId = null;
     var usersTableReady = false;
     var sessionsTableReady = false;
+    var wsConnected = false;
+    var fallbackTimer = null;
+    var isFetchInFlight = false;
+    var pusherClient = null;
 
     function normalizeRole(role) {
         return String(role || '').trim().toUpperCase();
@@ -623,8 +635,60 @@
         safeCsvDownload(sessionsTable, "active_sessions_list.csv");
     });
 
+    function tagCurrentSessionOnPayload(payload) {
+        if (!payload || !currentSessionRef) return payload;
+        var currentUserId = null;
+        if (Array.isArray(payload.sessions)) {
+            payload.sessions = payload.sessions.map(function(row) {
+                var isCur = (row.session_type === "web" && row.session_ref === currentSessionRef);
+                if (isCur) currentUserId = Number(row.user_id);
+                return Object.assign({}, row, { is_current: isCur });
+            });
+        }
+        if (Array.isArray(payload.users)) {
+            payload.users = payload.users.map(function(u) {
+                var hasCur = currentUserId !== null && Number(u.user_id) === currentUserId;
+                return Object.assign({}, u, { has_current_session: hasCur });
+            });
+        }
+        return payload;
+    }
+
+    function updateSyncClock(serverTimeIst) {
+        if (!serverTimeIst) return;
+        var syncEl = document.getElementById("sessions-last-synced");
+        if (syncEl) syncEl.textContent = serverTimeIst;
+    }
+
+    function setWsBadge(mode, label) {
+        var badge = document.getElementById("ws-status-badge");
+        var dot = document.getElementById("ws-status-dot");
+        var text = document.getElementById("ws-status-text");
+        if (!badge || !dot || !text) return;
+        text.textContent = label;
+        badge.className = "text-[11px] font-bold px-2.5 py-0.5 rounded-full inline-flex items-center gap-1.5 ";
+        dot.className = "w-2 h-2 rounded-full ";
+        if (mode === "ws") {
+            badge.className += "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300";
+            dot.className += "bg-emerald-500 animate-pulse";
+        } else if (mode === "paused") {
+            badge.className += "bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300";
+            dot.className += "bg-slate-400";
+        } else if (mode === "fallback") {
+            badge.className += "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300";
+            dot.className += "bg-amber-500 animate-pulse";
+        } else {
+            badge.className += "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300";
+            dot.className += "bg-blue-500 animate-pulse";
+        }
+    }
+
     function applyLivePayload(payload) {
         if (!payload) return;
+        payload = tagCurrentSessionOnPayload(payload);
+        if (payload.data_hash) {
+            lastDataHash = payload.data_hash;
+        }
         if (payload.summary) {
             document.getElementById("kpi-total-sessions").textContent = payload.summary.total_active_sessions;
             document.getElementById("kpi-logged-in-users").textContent = payload.summary.logged_in_users;
@@ -633,10 +697,7 @@
             document.getElementById("kpi-guest-sessions").textContent = payload.summary.guest_sessions_count;
             document.getElementById("kpi-remember-users").textContent = payload.summary.remember_me_users_count;
             document.getElementById("kpi-mobile-sessions").textContent = payload.summary.mobile_sessions_count;
-            if (payload.summary.server_time_ist) {
-                var syncEl = document.getElementById("sessions-last-synced");
-                if (syncEl) syncEl.textContent = payload.summary.server_time_ist;
-            }
+            updateSyncClock(payload.summary.server_time_ist);
         }
         if (Array.isArray(payload.users)) {
             allUsersData = payload.users;
@@ -662,36 +723,176 @@
         return data || {};
     }
 
-    function fetchLiveSessions(showToast) {
+    function isLiveEnabled() {
+        var toggle = document.getElementById("auto-refresh-toggle");
+        return !toggle || !!toggle.checked;
+    }
+
+    function fetchLiveSessions(showToast, forceFull) {
+        if (isFetchInFlight && !showToast) return;
+        isFetchInFlight = true;
         var icon = document.getElementById("refresh-sessions-icon");
-        if (icon) icon.classList.add("fa-spin");
-        fetch("{{ route('super_admin.sessions.data') }}?_t=" + Date.now(), {
+        if (showToast && icon) icon.classList.add("fa-spin");
+
+        var url = "{{ route('super_admin.sessions.data') }}?_t=" + Date.now();
+        if (!forceFull && !showToast && lastDataHash) {
+            url += "&hash=" + encodeURIComponent(lastDataHash);
+        }
+
+        fetch(url, {
             cache: "no-store",
             headers: { "Accept": "application/json" }
         })
         .then(parseJsonResponse)
         .then(function(res) {
-            applyLivePayload(res.data);
+            if (res.unchanged) {
+                updateSyncClock(res.server_time_ist);
+                if (res.data_hash) lastDataHash = res.data_hash;
+            } else if (res.data) {
+                applyLivePayload(res.data);
+            }
             if (showToast) toastr.success("Live sessions refreshed.");
         })
         .catch(function(err) {
             if (showToast) toastr.error(err.message || "Failed to refresh sessions.");
         })
         .finally(function() {
+            isFetchInFlight = false;
             if (icon) icon.classList.remove("fa-spin");
         });
     }
 
+    function stopFallbackPolling() {
+        if (fallbackTimer !== null) {
+            clearInterval(fallbackTimer);
+            fallbackTimer = null;
+        }
+    }
+
+    function startFallbackPolling() {
+        if (fallbackTimer !== null) return;
+        if (!wsConnected && isLiveEnabled()) {
+            setWsBadge("fallback", reverbConfig.enabled ? "1s Live (Reconnecting WS...)" : "1s Live Sync");
+        }
+        fallbackTimer = setInterval(function() {
+            if (wsConnected || !isLiveEnabled() || document.visibilityState !== "visible") return;
+            fetchLiveSessions(false, false);
+        }, 1000);
+    }
+
+    function initRealtimeWebSocket() {
+        if (!reverbConfig || !reverbConfig.enabled || !reverbConfig.key || typeof Pusher === "undefined") {
+            startFallbackPolling();
+            return;
+        }
+
+        try {
+            Pusher.logToConsole = false;
+            pusherClient = new Pusher(reverbConfig.key, {
+                wsHost: reverbConfig.host,
+                wsPort: Number(reverbConfig.port || 8080),
+                wssPort: Number(reverbConfig.port || 443),
+                forceTLS: !!reverbConfig.force_tls,
+                enabledTransports: ["ws", "wss"],
+                disableStats: true,
+                cluster: "mt1",
+                channelAuthorization: {
+                    endpoint: "{{ url('/broadcasting/auth') }}",
+                    transport: "ajax",
+                    headers: {
+                        "X-CSRF-TOKEN": "{{ csrf_token() }}",
+                        "Accept": "application/json"
+                    }
+                }
+            });
+
+            pusherClient.connection.bind("state_change", function(states) {
+                if (states.current === "connected") {
+                    wsConnected = true;
+                    stopFallbackPolling();
+                    if (isLiveEnabled()) {
+                        setWsBadge("ws", "WebSocket Live (1s)");
+                    }
+                } else if (states.current === "connecting" || states.current === "initialized") {
+                    wsConnected = false;
+                    if (isLiveEnabled()) {
+                        setWsBadge("connecting", "Connecting WebSocket...");
+                    }
+                } else {
+                    wsConnected = false;
+                    if (isLiveEnabled()) {
+                        startFallbackPolling();
+                    }
+                }
+            });
+
+            pusherClient.connection.bind("error", function() {
+                wsConnected = false;
+                if (isLiveEnabled()) {
+                    startFallbackPolling();
+                }
+            });
+
+            var channel = pusherClient.subscribe("private-super-admin.sessions");
+            channel.bind("pusher:subscription_succeeded", function() {
+                wsConnected = true;
+                stopFallbackPolling();
+                if (isLiveEnabled()) {
+                    setWsBadge("ws", "WebSocket Live (1s)");
+                }
+            });
+
+            channel.bind("pusher:subscription_error", function() {
+                wsConnected = false;
+                if (isLiveEnabled()) {
+                    startFallbackPolling();
+                }
+            });
+
+            channel.bind("sessions.updated", function(event) {
+                if (!isLiveEnabled() || !event) return;
+                if (event.tick_only) {
+                    updateSyncClock(event.server_time_ist);
+                    if (event.data_hash && lastDataHash && event.data_hash !== lastDataHash) {
+                        fetchLiveSessions(false, true);
+                    }
+                } else if (event.data) {
+                    applyLivePayload(event.data);
+                }
+            });
+
+            // If WebSocket handshake hasn't connected within 4 seconds, activate 1s fallback until WS connects
+            setTimeout(function() {
+                if (!wsConnected && isLiveEnabled()) {
+                    startFallbackPolling();
+                }
+            }, 4000);
+        } catch (err) {
+            wsConnected = false;
+            startFallbackPolling();
+        }
+    }
+
     document.getElementById("refresh-sessions-btn").addEventListener("click", function() {
-        fetchLiveSessions(true);
+        fetchLiveSessions(true, true);
     });
 
-    setInterval(function() {
-        var toggle = document.getElementById("auto-refresh-toggle");
-        if (toggle && toggle.checked && document.visibilityState === "visible") {
-            fetchLiveSessions(false);
+    document.getElementById("auto-refresh-toggle").addEventListener("change", function() {
+        if (isLiveEnabled()) {
+            if (wsConnected) {
+                setWsBadge("ws", "WebSocket Live (1s)");
+                fetchLiveSessions(false, true);
+            } else {
+                startFallbackPolling();
+                fetchLiveSessions(false, true);
+            }
+        } else {
+            stopFallbackPolling();
+            setWsBadge("paused", "Live Updates Paused");
         }
-    }, 30000);
+    });
+
+    initRealtimeWebSocket();
 
     function confirmKillSingleSession(row) {
         Swal.fire({

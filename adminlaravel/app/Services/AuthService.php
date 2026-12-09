@@ -77,6 +77,8 @@ class AuthService
         $tokenLabel = $ip !== '' ? "{$platform} • {$ip}" : $platform;
         $token = $user->createToken(substr($tokenLabel, 0, 250))->plainTextToken;
 
+        app(SessionMonitorService::class)->broadcastSnapshot();
+
         return [
             'user' => $user,
             'token' => $token,
@@ -87,5 +89,6 @@ class AuthService
     public function logout(User $user): void
     {
         $user->tokens()->delete();
+        app(SessionMonitorService::class)->broadcastSnapshot();
     }
 }

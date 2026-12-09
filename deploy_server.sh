@@ -30,6 +30,18 @@ docker cp adminlaravel/resources/. rudrapg_app:/var/www/html/resources/
 docker cp adminlaravel/routes/. rudrapg_app:/var/www/html/routes/
 docker cp adminlaravel/artisan rudrapg_app:/var/www/html/artisan
 docker cp adminlaravel/composer.json rudrapg_app:/var/www/html/composer.json
+docker cp adminlaravel/composer.lock rudrapg_app:/var/www/html/composer.lock
+
+# Sync code to WebSocket Reverb & 1s broadcaster containers if running
+for svc in rudrapg_reverb rudrapg_broadcaster; do
+    if docker ps -a --format '{{.Names}}' | grep -qx "$svc"; then
+        echo "Syncing code to $svc..."
+        docker cp adminlaravel/app/. "$svc":/var/www/html/app/
+        docker cp adminlaravel/bootstrap/. "$svc":/var/www/html/bootstrap/
+        docker cp adminlaravel/config/. "$svc":/var/www/html/config/
+        docker cp adminlaravel/routes/. "$svc":/var/www/html/routes/
+    fi
+done
 
 echo "=========================================================="
 echo "🗄️ [4/5] Setting container permissions & database migrations..."
@@ -40,11 +52,16 @@ docker exec rudrapg_app php artisan migrate --force
 docker exec rudrapg_app php artisan optimize:clear
 
 echo "=========================================================="
-echo "🔄 [5/5] Restarting rudrapg_app container..."
+echo "🔄 [5/5] Restarting application & WebSocket containers..."
 echo "=========================================================="
 docker restart rudrapg_app
+for svc in rudrapg_reverb rudrapg_broadcaster; do
+    if docker ps -a --format '{{.Names}}' | grep -qx "$svc"; then
+        docker restart "$svc"
+    fi
+done
 sleep 3
-docker ps --filter "name=rudrapg_app"
+docker ps --filter "name=rudrapg_"
 systemctl reload nginx 2>/dev/null || service nginx reload 2>/dev/null || true
 
 echo "=========================================================="

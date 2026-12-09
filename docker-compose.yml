@@ -23,12 +23,101 @@ services:
       SESSION_SECURE_COOKIE: "true"
       SESSION_SAME_SITE: "lax"
       SANCTUM_TOKEN_EXPIRATION: "${SANCTUM_TOKEN_EXPIRATION:-43200}"
+      BROADCAST_CONNECTION: "${BROADCAST_CONNECTION:-reverb}"
+      REVERB_APP_ID: "${REVERB_APP_ID:-rudrapg}"
+      REVERB_APP_KEY: "${REVERB_APP_KEY:-}"
+      REVERB_APP_SECRET: "${REVERB_APP_SECRET:-}"
+      REVERB_HOST: "reverb"
+      REVERB_PORT: "8080"
+      REVERB_SCHEME: "http"
+      REVERB_PUBLIC_HOST: "rudrapg.emperorsmartsolutions.com"
+      REVERB_PUBLIC_PORT: "443"
+      REVERB_PUBLIC_SCHEME: "https"
+      REVERB_ALLOWED_ORIGINS: "rudrapg.emperorsmartsolutions.com"
+      REVERB_MAX_REQUEST_SIZE: "524288"
+      REVERB_APP_MAX_MESSAGE_SIZE: "524288"
     volumes:
       - ./adminlaravel/storage:/var/www/html/storage
       - ./adminlaravel/.env:/var/www/html/.env
     depends_on:
       db:
         condition: service_healthy
+
+  reverb:
+    build:
+      context: ./adminlaravel
+      dockerfile: Dockerfile
+    container_name: rudrapg_reverb
+    restart: unless-stopped
+    user: "www-data"
+    entrypoint: ["php", "/var/www/html/artisan", "reverb:start", "--host=0.0.0.0", "--port=8080"]
+    ports:
+      - "127.0.0.1:8089:8080"
+    environment:
+      APP_NAME: "Rudra PG"
+      APP_ENV: "production"
+      APP_DEBUG: "false"
+      APP_URL: "https://rudrapg.emperorsmartsolutions.com"
+      AUTORUN_ENABLED: "false"
+      BROADCAST_CONNECTION: "${BROADCAST_CONNECTION:-reverb}"
+      REVERB_APP_ID: "${REVERB_APP_ID:-rudrapg}"
+      REVERB_APP_KEY: "${REVERB_APP_KEY:-}"
+      REVERB_APP_SECRET: "${REVERB_APP_SECRET:-}"
+      REVERB_SERVER_HOST: "0.0.0.0"
+      REVERB_SERVER_PORT: "8080"
+      REVERB_HOST: "reverb"
+      REVERB_PORT: "8080"
+      REVERB_SCHEME: "http"
+      REVERB_ALLOWED_ORIGINS: "rudrapg.emperorsmartsolutions.com"
+      REVERB_MAX_REQUEST_SIZE: "524288"
+      REVERB_APP_MAX_MESSAGE_SIZE: "524288"
+    volumes:
+      - ./adminlaravel/storage:/var/www/html/storage
+      - ./adminlaravel/.env:/var/www/html/.env
+    depends_on:
+      db:
+        condition: service_healthy
+
+  broadcaster:
+    build:
+      context: ./adminlaravel
+      dockerfile: Dockerfile
+    container_name: rudrapg_broadcaster
+    restart: unless-stopped
+    user: "www-data"
+    entrypoint: ["php", "/var/www/html/artisan", "sessions:broadcast-loop", "--interval=1"]
+    environment:
+      APP_NAME: "Rudra PG"
+      APP_ENV: "production"
+      APP_DEBUG: "false"
+      APP_URL: "https://rudrapg.emperorsmartsolutions.com"
+      AUTORUN_ENABLED: "false"
+      DB_CONNECTION: "mysql"
+      DB_HOST: "db"
+      DB_PORT: "3306"
+      DB_DATABASE: "${DB_DATABASE:-rudrapg_db}"
+      DB_USERNAME: "${DB_USERNAME:-rudrapg_user}"
+      DB_PASSWORD: "${DB_PASSWORD:?Set DB_PASSWORD in untracked root .env}"
+      SESSION_DRIVER: "file"
+      SESSION_ENCRYPT: "true"
+      SANCTUM_TOKEN_EXPIRATION: "${SANCTUM_TOKEN_EXPIRATION:-43200}"
+      BROADCAST_CONNECTION: "${BROADCAST_CONNECTION:-reverb}"
+      REVERB_APP_ID: "${REVERB_APP_ID:-rudrapg}"
+      REVERB_APP_KEY: "${REVERB_APP_KEY:-}"
+      REVERB_APP_SECRET: "${REVERB_APP_SECRET:-}"
+      REVERB_HOST: "reverb"
+      REVERB_PORT: "8080"
+      REVERB_SCHEME: "http"
+      REVERB_MAX_REQUEST_SIZE: "524288"
+      REVERB_APP_MAX_MESSAGE_SIZE: "524288"
+    volumes:
+      - ./adminlaravel/storage:/var/www/html/storage
+      - ./adminlaravel/.env:/var/www/html/.env
+    depends_on:
+      db:
+        condition: service_healthy
+      reverb:
+        condition: service_started
 
   db:
     image: mysql:8.0

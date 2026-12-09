@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Models\PasswordResetRequest;
 use App\Models\RoomAllocation;
 use App\Models\StudentDocument;
+use App\Services\SessionMonitorService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -1880,493 +1881,51 @@ class SuperAdminController extends Controller
         ]);
     }
 
-    protected function hashSessionRef(string $sessionId): string
+    public function sessions(Request $request, SessionMonitorService $monitor)
     {
-        return hash_hmac('sha256', $sessionId, (string) config('app.key'));
-    }
+        $payload = $monitor->buildSessionsPayload($request);
+        $currentSessionId = $request->hasSession() ? $request->session()->getId() : '';
+        $currentSessionRef = $currentSessionId !== '' ? $monitor->hashSessionRef($currentSessionId) : '';
 
-    protected function decodeSessionPayload(string $raw): array
-    {
-        $inner = $raw;
-        try {
-            $inner = app('encrypter')->decrypt($raw);
-        } catch (\Throwable $e) {
-            // Fallback for legacy unencrypted session payloads
-        }
-
-        $data = @unserialize($inner, ['allowed_classes' => false]);
-        return is_array($data) ? $data : [];
-    }
-
-    protected function extractAuthenticatedUserIdFromSessionData(array $data): ?int
-    {
-        foreach ($data as $key => $value) {
-            if (str_starts_with((string) $key, 'login_web_') && is_numeric($value)) {
-                return (int) $value;
-            }
-        }
-        return null;
-    }
-
-    protected function parseUserAgentSummary(?string $ua): string
-    {
-        $ua = trim((string) $ua);
-        if ($ua === '') {
-            return '';
-        }
-
-        if (stripos($ua, 'Dart') !== false) {
-            return 'Flutter Mobile App';
-        }
-
-        $browser = 'Browser';
-        if (stripos($ua, 'Edg/') !== false || stripos($ua, 'Edge/') !== false) {
-            $browser = 'Edge';
-        } elseif (stripos($ua, 'OPR/') !== false || stripos($ua, 'Opera') !== false) {
-            $browser = 'Opera';
-        } elseif (stripos($ua, 'Chrome/') !== false && stripos($ua, 'Chromium') === false) {
-            $browser = 'Chrome';
-        } elseif (stripos($ua, 'Firefox/') !== false) {
-            $browser = 'Firefox';
-        } elseif (stripos($ua, 'Safari/') !== false) {
-            $browser = 'Safari';
-        }
-
-        $os = '';
-        if (stripos($ua, 'Windows') !== false) {
-            $os = 'Windows';
-        } elseif (stripos($ua, 'Android') !== false) {
-            $os = 'Android';
-        } elseif (stripos($ua, 'iPhone') !== false) {
-            $os = 'iPhone';
-        } elseif (stripos($ua, 'iPad') !== false) {
-            $os = 'iPad';
-        } elseif (stripos($ua, 'Macintosh') !== false || stripos($ua, 'Mac OS') !== false) {
-            $os = 'macOS';
-        } elseif (stripos($ua, 'Linux') !== false) {
-            $os = 'Linux';
-        }
-
-        return $os !== '' ? "{$browser} on {$os}" : $browser;
-    }
-
-    protected function formatWebDeviceDetail(?string $ua, ?string $ip): string
-    {
-        $parsed = $this->parseUserAgentSummary($ua);
-        $ip = trim((string) $ip);
-        if ($parsed !== '' && $ip !== '') {
-            return "{$parsed} • {$ip}";
-        }
-        if ($parsed !== '') {
-            return $parsed;
-        }
-        if ($ip !== '') {
-            return "Web Browser • {$ip}";
-        }
-        return 'Web Browser (pre-tracking session)';
-    }
-
-    protected function collectActiveWebSessions(?string $currentSessionId = null, ?Request $request = null): array
-    {
-        $driver = (string) config('session.driver', 'file');
-        $lifetimeMinutes = (int) config('session.lifetime', 120);
-        $cutoff = time() - ($lifetimeMinutes * 60);
-
-        $sessions = [];
-        $guestCount = 0;
-        $expiredCount = 0;
-        $foundCurrent = false;
-
-        if ($driver === 'file') {
-            $dir = (string) config('session.files');
-            if ($dir !== '' && is_dir($dir)) {
-                foreach (glob($dir . DIRECTORY_SEPARATOR . '*') ?: [] as $file) {
-                    if (!is_file($file) || str_starts_with(basename($file), '.')) {
-                        continue;
-                    }
-                    $mtime = @filemtime($file) ?: 0;
-                    if ($mtime < $cutoff) {
-                        $expiredCount++;
-                        continue;
-                    }
-                    $raw = @file_get_contents($file);
-                    $data = is_string($raw) ? $this->decodeSessionPayload($raw) : [];
-                    $uid = $this->extractAuthenticatedUserIdFromSessionData($data);
-                    if ($uid) {
-                        $rawId = basename($file);
-                        $isCurrent = $currentSessionId !== null && hash_equals($currentSessionId, $rawId);
-                        if ($isCurrent) {
-                            $foundCurrent = true;
-                        }
-                        $meta = isset($data['_device_meta']) && is_array($data['_device_meta']) ? $data['_device_meta'] : [];
-                        $ip = !empty($meta['ip']) ? (string) $meta['ip'] : ($isCurrent && $request ? (string) $request->ip() : null);
-                        $ua = !empty($meta['user_agent']) ? (string) $meta['user_agent'] : ($isCurrent && $request ? (string) $request->userAgent() : null);
-                        $loggedInTs = !empty($meta['logged_in_at']) ? (int) $meta['logged_in_at'] : null;
-
-                        $sessions[] = [
-                            'raw_id' => $rawId,
-                            'session_ref' => $this->hashSessionRef($rawId),
-                            'display_id' => 'WEB-' . strtoupper(substr($rawId, 0, 8)),
-                            'user_id' => $uid,
-                            'ip_address' => $ip,
-                            'device_detail' => $this->formatWebDeviceDetail($ua, $ip),
-                            'logged_in_ts' => $loggedInTs,
-                            'last_activity_ts' => $isCurrent ? max($mtime, time()) : $mtime,
-                            'is_current' => $isCurrent,
-                        ];
-                    } else {
-                        $guestCount++;
-                    }
-                }
-            }
-        } elseif ($driver === 'database') {
-            $table = (string) config('session.table', 'sessions');
-            if (\Illuminate\Support\Facades\Schema::hasTable($table)) {
-                $rows = DB::table($table)->get();
-                foreach ($rows as $row) {
-                    $lastAct = (int) ($row->last_activity ?? 0);
-                    if ($lastAct < $cutoff) {
-                        $expiredCount++;
-                        continue;
-                    }
-                    $data = [];
-                    if (!empty($row->payload)) {
-                        $decodedRaw = base64_decode((string) $row->payload, true);
-                        if (is_string($decodedRaw)) {
-                            $data = $this->decodeSessionPayload($decodedRaw);
-                        }
-                    }
-                    $uid = !empty($row->user_id) ? (int) $row->user_id : $this->extractAuthenticatedUserIdFromSessionData($data);
-                    if ($uid) {
-                        $rawId = (string) $row->id;
-                        $isCurrent = $currentSessionId !== null && hash_equals($currentSessionId, $rawId);
-                        if ($isCurrent) {
-                            $foundCurrent = true;
-                        }
-                        $meta = isset($data['_device_meta']) && is_array($data['_device_meta']) ? $data['_device_meta'] : [];
-                        $ip = !empty($row->ip_address) ? (string) $row->ip_address : (!empty($meta['ip']) ? (string) $meta['ip'] : ($isCurrent && $request ? (string) $request->ip() : null));
-                        $ua = !empty($row->user_agent) ? (string) $row->user_agent : (!empty($meta['user_agent']) ? (string) $meta['user_agent'] : ($isCurrent && $request ? (string) $request->userAgent() : null));
-                        $loggedInTs = !empty($meta['logged_in_at']) ? (int) $meta['logged_in_at'] : null;
-
-                        $sessions[] = [
-                            'raw_id' => $rawId,
-                            'session_ref' => $this->hashSessionRef($rawId),
-                            'display_id' => 'WEB-' . strtoupper(substr($rawId, 0, 8)),
-                            'user_id' => $uid,
-                            'ip_address' => $ip,
-                            'device_detail' => $this->formatWebDeviceDetail($ua, $ip),
-                            'logged_in_ts' => $loggedInTs,
-                            'last_activity_ts' => $isCurrent ? max($lastAct, time()) : $lastAct,
-                            'is_current' => $isCurrent,
-                        ];
-                    } else {
-                        $guestCount++;
-                    }
-                }
-            }
-        }
-
-        // Ensure the live authenticated current request session is always reflected even before end-of-request flush
-        if (!$foundCurrent && $currentSessionId !== null && $currentSessionId !== '' && Auth::check()) {
-            $meta = ($request && $request->hasSession()) ? $request->session()->get('_device_meta', []) : [];
-            $ip = (is_array($meta) && !empty($meta['ip'])) ? (string) $meta['ip'] : ($request ? (string) $request->ip() : null);
-            $ua = (is_array($meta) && !empty($meta['user_agent'])) ? (string) $meta['user_agent'] : ($request ? (string) $request->userAgent() : null);
-            $loggedInTs = (is_array($meta) && !empty($meta['logged_in_at'])) ? (int) $meta['logged_in_at'] : time();
-
-            $sessions[] = [
-                'raw_id' => $currentSessionId,
-                'session_ref' => $this->hashSessionRef($currentSessionId),
-                'display_id' => 'WEB-' . strtoupper(substr($currentSessionId, 0, 8)),
-                'user_id' => (int) Auth::id(),
-                'ip_address' => $ip,
-                'device_detail' => $this->formatWebDeviceDetail($ua, $ip),
-                'logged_in_ts' => $loggedInTs,
-                'last_activity_ts' => time(),
-                'is_current' => true,
-            ];
-        }
-
-        return [
-            'driver' => $driver,
-            'lifetime_minutes' => $lifetimeMinutes,
-            'sessions' => $sessions,
-            'guest_count' => $guestCount,
-            'expired_count' => $expiredCount,
-        ];
-    }
-
-    protected function deleteWebSessionByRawId(string $rawId): bool
-    {
-        if (!preg_match('/^[A-Za-z0-9_-]{16,128}$/', $rawId)) {
-            return false;
-        }
-
-        $driver = (string) config('session.driver', 'file');
-        if ($driver === 'file') {
-            $baseDir = realpath((string) config('session.files'));
-            if ($baseDir === false) {
-                return false;
-            }
-            $candidate = $baseDir . DIRECTORY_SEPARATOR . basename($rawId);
-            $realCandidate = realpath($candidate);
-            if ($realCandidate === false || dirname($realCandidate) !== $baseDir || !is_file($realCandidate)) {
-                return false;
-            }
-            return @unlink($realCandidate);
-        }
-
-        if ($driver === 'database') {
-            $table = (string) config('session.table', 'sessions');
-            if (\Illuminate\Support\Facades\Schema::hasTable($table)) {
-                return DB::table($table)->where('id', $rawId)->delete() > 0;
-            }
-        }
-
-        return false;
-    }
-
-    protected function formatApiTokenDetail(?string $tokenName): string
-    {
-        $name = trim((string) $tokenName);
-        if ($name === '' || $name === 'api_token_student') {
-            return 'Student App Token';
-        }
-        if ($name === 'api_token_sub_admin') {
-            return 'Sub-Admin API Token';
-        }
-        if ($name === 'api_token_super_admin') {
-            return 'Super-Admin API Token';
-        }
-        return $name;
-    }
-
-    protected function buildSessionsPayload(Request $request): array
-    {
-        $currentSessionId = $request->hasSession() ? $request->session()->getId() : null;
-        $webData = $this->collectActiveWebSessions($currentSessionId, $request);
-        $webSessions = $webData['sessions'];
-
-        $sanctumExpMin = config('sanctum.expiration');
-        $activeTokens = DB::table('personal_access_tokens')
-            ->where('tokenable_type', User::class)
-            ->when($sanctumExpMin, function ($q) use ($sanctumExpMin) {
-                $q->where('created_at', '>=', now()->subMinutes((int) $sanctumExpMin));
-            })
-            ->where(function ($q) {
-                $q->whereNull('expires_at')->orWhere('expires_at', '>', now());
-            })
-            ->orderByDesc('last_used_at')
-            ->orderByDesc('created_at')
-            ->get();
-
-        // Collect all active users + any soft-deleted users that still have live sessions/tokens
-        $sessionUserIds = collect($webSessions)->pluck('user_id')
-            ->merge($activeTokens->pluck('tokenable_id'))
-            ->map(fn ($id) => (int) $id)
-            ->unique()
-            ->values();
-
-        $allUsers = User::withTrashed()
-            ->with(['branches', 'studentProfile' => function ($q) {
-                $q->withTrashed()->with('branch');
-            }])
-            ->where(function ($q) use ($sessionUserIds) {
-                $q->whereNull('deleted_at');
-                if ($sessionUserIds->isNotEmpty()) {
-                    $q->orWhereIn('id', $sessionUserIds);
-                }
-            })
-            ->get()
-            ->keyBy('id');
-
-        $webByUser = collect($webSessions)->groupBy('user_id');
-        $apiByUser = $activeTokens->groupBy('tokenable_id');
-
-        $resolveBranchName = function (?User $user): string {
-            if (!$user) {
-                return 'N/A';
-            }
-            $normRole = strtoupper(trim((string) ($user->role ?? '')));
-            if ($normRole === 'SUPER_ADMIN') {
-                return 'All Branches';
-            }
-            if ($normRole === 'SUB_ADMIN') {
-                $names = $user->branches->pluck('name')->filter()->values();
-                return $names->isNotEmpty() ? $names->implode(', ') : 'Unassigned';
-            }
-            return $user->studentProfile?->branch?->name ?? 'Unassigned';
-        };
-
-        $formatIst = function (?int $timestamp): string {
-            if (!$timestamp) {
-                return 'Offline';
-            }
-            return Carbon::createFromTimestamp($timestamp)->timezone('Asia/Kolkata')->format('d M Y, h:i A') . ' IST';
-        };
-
-        $usersList = [];
-        $loggedInUsersCount = 0;
-        $rememberMeCount = 0;
-
-        foreach ($allUsers as $user) {
-            $uWeb = $webByUser->get($user->id, collect());
-            $uApi = $apiByUser->get($user->id, collect());
-            $webCount = $uWeb->count();
-            $mobileCount = $uApi->count();
-            $deviceCount = $webCount + $mobileCount;
-            $hasRemember = !empty($user->remember_token);
-            $hasCurrent = $uWeb->contains(fn ($s) => !empty($s['is_current']));
-
-            if ($deviceCount > 0) {
-                $loggedInUsersCount++;
-            }
-            if ($hasRemember) {
-                $rememberMeCount++;
-            }
-
-            $latestTs = 0;
-            foreach ($uWeb as $ws) {
-                $latestTs = max($latestTs, (int) ($ws['last_activity_ts'] ?? 0));
-            }
-            foreach ($uApi as $tk) {
-                $tkTime = $tk->last_used_at ?: $tk->created_at;
-                if ($tkTime) {
-                    $latestTs = max($latestTs, Carbon::parse($tkTime)->timestamp);
-                }
-            }
-
-            $usersList[] = [
-                'user_id' => $user->id,
-                'name' => $user->name,
-                'email' => $user->email ?? 'N/A',
-                'phone' => $user->phone ?? 'N/A',
-                'role' => strtoupper(trim((string) ($user->role ?? ''))),
-                'status' => $user->trashed() ? 'ARCHIVED' : strtoupper(trim((string) ($user->status ?? 'ACTIVE'))),
-                'is_deleted' => $user->trashed(),
-                'branch_name' => $resolveBranchName($user),
-                'device_count' => $deviceCount,
-                'web_count' => $webCount,
-                'mobile_count' => $mobileCount,
-                'has_remember_token' => $hasRemember,
-                'has_current_session' => $hasCurrent,
-                'last_active' => $latestTs > 0 ? $formatIst($latestTs) : 'Offline',
-                'last_active_ts' => $latestTs,
-            ];
-        }
-
-        // Sort users: highest active device count first, then most recent activity, then name
-        usort($usersList, function ($a, $b) {
-            if ($b['device_count'] !== $a['device_count']) {
-                return $b['device_count'] <=> $a['device_count'];
-            }
-            if ($b['last_active_ts'] !== $a['last_active_ts']) {
-                return $b['last_active_ts'] <=> $a['last_active_ts'];
-            }
-            return strcasecmp((string) $a['name'], (string) $b['name']);
-        });
-
-        $deviceCountByUser = [];
-        foreach ($usersList as $uRow) {
-            $deviceCountByUser[$uRow['user_id']] = $uRow['device_count'];
-        }
-
-        $sessionsList = [];
-
-        foreach ($webSessions as $ws) {
-            $u = $allUsers->get($ws['user_id']);
-            $sessionsList[] = [
-                'row_id' => 'web_' . $ws['session_ref'],
-                'session_type' => 'web',
-                'session_ref' => $ws['session_ref'],
-                'display_id' => $ws['display_id'],
-                'user_id' => $ws['user_id'],
-                'user_name' => $u ? $u->name : ('User #' . $ws['user_id']),
-                'user_contact' => $u ? ($u->email ?: ($u->phone ?: 'N/A')) : 'N/A',
-                'user_role' => $u ? strtoupper(trim((string) ($u->role ?? 'UNKNOWN'))) : 'UNKNOWN',
-                'user_status' => $u ? ($u->trashed() ? 'ARCHIVED' : strtoupper(trim((string) ($u->status ?? 'ACTIVE')))) : 'UNKNOWN',
-                'branch_name' => $resolveBranchName($u),
-                'user_device_count' => $deviceCountByUser[$ws['user_id']] ?? 1,
-                'channel_label' => 'Web Admin Portal',
-                'device_detail' => $ws['device_detail'],
-                'created_at' => !empty($ws['logged_in_ts']) ? $formatIst((int) $ws['logged_in_ts']) : 'Active Web Session',
-                'last_active' => $formatIst((int) $ws['last_activity_ts']),
-                'last_active_ts' => (int) $ws['last_activity_ts'],
-                'is_current' => (bool) $ws['is_current'],
-            ];
-        }
-
-        foreach ($activeTokens as $tk) {
-            $uid = (int) $tk->tokenable_id;
-            $u = $allUsers->get($uid);
-            $createdTs = $tk->created_at ? Carbon::parse($tk->created_at)->timestamp : 0;
-            $lastUsedTs = $tk->last_used_at ? Carbon::parse($tk->last_used_at)->timestamp : $createdTs;
-
-            $sessionsList[] = [
-                'row_id' => 'api_' . $tk->id,
-                'session_type' => 'api',
-                'session_ref' => (string) $tk->id,
-                'display_id' => 'TOKEN #' . $tk->id,
-                'user_id' => $uid,
-                'user_name' => $u ? $u->name : ('User #' . $uid),
-                'user_contact' => $u ? ($u->phone ?: ($u->email ?: 'N/A')) : 'N/A',
-                'user_role' => $u ? strtoupper(trim((string) ($u->role ?? 'UNKNOWN'))) : 'UNKNOWN',
-                'user_status' => $u ? ($u->trashed() ? 'ARCHIVED' : strtoupper(trim((string) ($u->status ?? 'ACTIVE')))) : 'UNKNOWN',
-                'branch_name' => $resolveBranchName($u),
-                'user_device_count' => $deviceCountByUser[$uid] ?? 1,
-                'channel_label' => 'Mobile App / API',
-                'device_detail' => $this->formatApiTokenDetail($tk->name),
-                'created_at' => $createdTs > 0 ? $formatIst($createdTs) : 'N/A',
-                'last_active' => $lastUsedTs > 0 ? $formatIst($lastUsedTs) : 'Never Used',
-                'last_active_ts' => $lastUsedTs,
-                'is_current' => false,
-            ];
-        }
-
-        usort($sessionsList, fn ($a, $b) => $b['last_active_ts'] <=> $a['last_active_ts']);
-
-        return [
-            'summary' => [
-                'total_active_sessions' => count($sessionsList),
-                'logged_in_users' => $loggedInUsersCount,
-                'total_users' => count($usersList),
-                'web_sessions_count' => count($webSessions),
-                'mobile_sessions_count' => $activeTokens->count(),
-                'guest_sessions_count' => $webData['guest_count'],
-                'expired_sessions_count' => $webData['expired_count'],
-                'remember_me_users_count' => $rememberMeCount,
-                'session_driver' => $webData['driver'],
-                'session_lifetime_minutes' => $webData['lifetime_minutes'],
-                'sanctum_expiration_minutes' => $sanctumExpMin ? (int) $sanctumExpMin : null,
-                'server_time_ist' => now()->timezone('Asia/Kolkata')->format('d M Y, h:i:s A') . ' IST',
-            ],
-            'users' => $usersList,
-            'sessions' => $sessionsList,
-        ];
-    }
-
-    public function sessions(Request $request)
-    {
-        $payload = $this->buildSessionsPayload($request);
         return response()
             ->view('super_admin.sessions', [
                 'summary' => $payload['summary'],
                 'usersSessions' => $payload['users'],
                 'activeSessions' => $payload['sessions'],
+                'initialDataHash' => $payload['data_hash'] ?? '',
+                'currentSessionRef' => $currentSessionRef,
+                'reverbConfig' => $monitor->getClientReverbConfig(),
             ])
             ->header('Cache-Control', 'no-store, no-cache, must-revalidate, private')
             ->header('Pragma', 'no-cache');
     }
 
-    public function sessionsData(Request $request)
+    public function sessionsData(Request $request, SessionMonitorService $monitor)
     {
+        $payload = $monitor->buildSessionsPayload($request);
+        $clientHash = trim((string) $request->query('hash', ''));
+        $currentHash = (string) ($payload['data_hash'] ?? '');
+
+        if ($clientHash !== '' && $currentHash !== '' && hash_equals($currentHash, $clientHash)) {
+            return response()->json([
+                'status' => 'success',
+                'unchanged' => true,
+                'data_hash' => $currentHash,
+                'server_time_ist' => $payload['summary']['server_time_ist'] ?? now()->timezone('Asia/Kolkata')->format('d M Y, h:i:s A') . ' IST',
+            ])->header('Cache-Control', 'no-store, no-cache, must-revalidate, private')
+              ->header('Pragma', 'no-cache');
+        }
+
         return response()->json([
             'status' => 'success',
-            'data' => $this->buildSessionsPayload($request),
+            'unchanged' => false,
+            'data_hash' => $currentHash,
+            'data' => $payload,
         ])->header('Cache-Control', 'no-store, no-cache, must-revalidate, private')
           ->header('Pragma', 'no-cache');
     }
 
-    public function killSession(Request $request)
+    public function killSession(Request $request, SessionMonitorService $monitor)
     {
         $validated = $request->validate([
             'session_type' => ['required', 'string', 'in:web,api'],
@@ -2378,7 +1937,7 @@ class SuperAdminController extends Controller
 
         if ($type === 'web') {
             $currentSessionId = $request->hasSession() ? $request->session()->getId() : null;
-            $webData = $this->collectActiveWebSessions($currentSessionId);
+            $webData = $monitor->collectActiveWebSessions($currentSessionId, $request);
             $matched = null;
             foreach ($webData['sessions'] as $ws) {
                 if (hash_equals($ws['session_ref'], $ref)) {
@@ -2391,7 +1950,7 @@ class SuperAdminController extends Controller
                 return response()->json([
                     'status' => 'error',
                     'message' => 'Session was already expired or terminated.',
-                    'data' => $this->buildSessionsPayload($request),
+                    'data' => $monitor->buildSessionsPayload($request),
                 ], 404);
             }
 
@@ -2402,7 +1961,7 @@ class SuperAdminController extends Controller
                 ], 422);
             }
 
-            $deleted = $this->deleteWebSessionByRawId($matched['raw_id']);
+            $deleted = $monitor->deleteWebSessionByRawId($matched['raw_id']);
             if (!$deleted) {
                 return response()->json([
                     'status' => 'error',
@@ -2419,14 +1978,16 @@ class SuperAdminController extends Controller
                 'ip_address' => $request->ip(),
             ]);
 
+            $freshPayload = $monitor->buildSessionsPayload($request);
+            $monitor->broadcastSnapshot($freshPayload);
+
             return response()->json([
                 'status' => 'success',
                 'message' => 'Web session terminated successfully (no user data affected).',
-                'data' => $this->buildSessionsPayload($request),
+                'data' => $freshPayload,
             ]);
         }
 
-        // Sanctum API token termination
         if (!ctype_digit($ref) || (int) $ref <= 0) {
             return response()->json([
                 'status' => 'error',
@@ -2440,7 +2001,7 @@ class SuperAdminController extends Controller
             return response()->json([
                 'status' => 'error',
                 'message' => 'API session token was already revoked.',
-                'data' => $this->buildSessionsPayload($request),
+                'data' => $monitor->buildSessionsPayload($request),
             ], 404);
         }
 
@@ -2455,21 +2016,24 @@ class SuperAdminController extends Controller
             'ip_address' => $request->ip(),
         ]);
 
+        $freshPayload = $monitor->buildSessionsPayload($request);
+        $monitor->broadcastSnapshot($freshPayload);
+
         return response()->json([
             'status' => 'success',
             'message' => 'Mobile/API session terminated successfully (no user data affected).',
-            'data' => $this->buildSessionsPayload($request),
+            'data' => $freshPayload,
         ]);
     }
 
-    public function logoutUserSessions(Request $request, $id)
+    public function logoutUserSessions(Request $request, $id, SessionMonitorService $monitor)
     {
         $targetUser = User::withTrashed()->findOrFail($id);
         $currentSessionId = $request->hasSession() ? $request->session()->getId() : null;
         $isSelf = (int) $targetUser->id === (int) auth()->id();
 
         $webKilled = 0;
-        $webData = $this->collectActiveWebSessions($currentSessionId);
+        $webData = $monitor->collectActiveWebSessions($currentSessionId, $request);
         foreach ($webData['sessions'] as $ws) {
             if ((int) $ws['user_id'] !== (int) $targetUser->id) {
                 continue;
@@ -2477,7 +2041,7 @@ class SuperAdminController extends Controller
             if (!empty($ws['is_current'])) {
                 continue;
             }
-            if ($this->deleteWebSessionByRawId($ws['raw_id'])) {
+            if ($monitor->deleteWebSessionByRawId($ws['raw_id'])) {
                 $webKilled++;
             }
         }
@@ -2506,101 +2070,16 @@ class SuperAdminController extends Controller
             ? "Logged out all other devices for {$targetUser->name} ({$webKilled} web, {$apiKilled} app/API). Your current session remains active."
             : "Logged out {$targetUser->name} from all devices ({$webKilled} web, {$apiKilled} app/API).";
 
+        $freshPayload = $monitor->buildSessionsPayload($request);
+        $monitor->broadcastSnapshot($freshPayload);
+
         return response()->json([
             'status' => 'success',
             'message' => $msg,
             'web_killed' => $webKilled,
             'api_killed' => $apiKilled,
             'remember_cleared' => $rememberCleared,
-            'data' => $this->buildSessionsPayload($request),
-        ]);
-    }
-
-    public function logoutAllSessions(Request $request)
-    {
-        $validated = $request->validate([
-            'scope' => ['nullable', 'string', 'in:all_except_current,students_only,admins_except_current'],
-        ]);
-        $scope = $validated['scope'] ?? 'all_except_current';
-        $currentSessionId = $request->hasSession() ? $request->session()->getId() : null;
-        $currentUserId = (int) auth()->id();
-
-        $userRoles = User::withTrashed()->pluck('role', 'id');
-
-        $matchesScope = function (int $userId) use ($scope, $userRoles): bool {
-            $role = (string) ($userRoles->get($userId) ?? '');
-            if ($scope === 'students_only') {
-                return $role === 'STUDENT';
-            }
-            if ($scope === 'admins_except_current') {
-                return in_array($role, ['SUPER_ADMIN', 'SUB_ADMIN'], true);
-            }
-            return true;
-        };
-
-        $webKilled = 0;
-        $webData = $this->collectActiveWebSessions($currentSessionId);
-        foreach ($webData['sessions'] as $ws) {
-            if (!empty($ws['is_current'])) {
-                continue;
-            }
-            if (!$matchesScope((int) $ws['user_id'])) {
-                continue;
-            }
-            if ($this->deleteWebSessionByRawId($ws['raw_id'])) {
-                $webKilled++;
-            }
-        }
-
-        if ($scope === 'all_except_current') {
-            $apiKilled = DB::table('personal_access_tokens')->delete();
-            $rememberCleared = User::withTrashed()
-                ->where('id', '!=', $currentUserId)
-                ->whereNotNull('remember_token')
-                ->update(['remember_token' => null]);
-
-            $me = User::find($currentUserId);
-            if ($me && !empty($me->remember_token)) {
-                $me->forceFill(['remember_token' => Str::random(60)])->save();
-                $rememberCleared++;
-            }
-        } else {
-            $targetRoleFilter = $scope === 'students_only' ? ['STUDENT'] : ['SUPER_ADMIN', 'SUB_ADMIN'];
-            $targetIds = User::withTrashed()->whereIn('role', $targetRoleFilter)->pluck('id');
-            $apiKilled = $targetIds->isNotEmpty()
-                ? DB::table('personal_access_tokens')->whereIn('tokenable_id', $targetIds)->delete()
-                : 0;
-            $rememberCleared = $targetIds->isNotEmpty()
-                ? User::withTrashed()
-                    ->whereIn('id', $targetIds)
-                    ->where('id', '!=', $currentUserId)
-                    ->whereNotNull('remember_token')
-                    ->update(['remember_token' => null])
-                : 0;
-            if ($scope === 'admins_except_current') {
-                $me = User::find($currentUserId);
-                if ($me && !empty($me->remember_token)) {
-                    $me->forceFill(['remember_token' => Str::random(60)])->save();
-                    $rememberCleared++;
-                }
-            }
-        }
-
-        AuditLog::create([
-            'user_id' => $currentUserId,
-            'action' => 'Global Logout All Sessions (' . $scope . ') — Web killed: ' . $webKilled . ', API tokens revoked: ' . $apiKilled . ', Remember-Me invalidated: ' . $rememberCleared,
-            'module' => 'SECURITY',
-            'record_id' => $currentUserId,
-            'ip_address' => $request->ip(),
-        ]);
-
-        return response()->json([
-            'status' => 'success',
-            'message' => "Logged out all target sessions ({$webKilled} web, {$apiKilled} app/API tokens, {$rememberCleared} remember-me tokens invalidated). Your current browser session remains active.",
-            'web_killed' => $webKilled,
-            'api_killed' => $apiKilled,
-            'remember_cleared' => $rememberCleared,
-            'data' => $this->buildSessionsPayload($request),
+            'data' => $freshPayload,
         ]);
     }
 }
