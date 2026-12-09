@@ -262,13 +262,13 @@
                         title: 'Password Updated!',
                         html: `
                             <div class="text-left bg-slate-50 dark:bg-slate-700/60 p-4 rounded-xl border border-slate-200 dark:border-slate-600 mt-3 space-y-2">
-                                <div class="text-sm"><span class="font-bold text-slate-700 dark:text-slate-300">Resident:</span> <span class="font-semibold text-slate-900 dark:text-white">${residentName}</span></div>
-                                <div class="text-sm"><span class="font-bold text-slate-700 dark:text-slate-300">Mobile:</span> <span class="font-semibold text-slate-900 dark:text-white">${residentPhone}</span></div>
+                                <div class="text-sm"><span class="font-bold text-slate-700 dark:text-slate-300">Resident:</span> <span class="font-semibold text-slate-900 dark:text-white">${escHtml(residentName)}</span></div>
+                                <div class="text-sm"><span class="font-bold text-slate-700 dark:text-slate-300">Mobile:</span> <span class="font-semibold text-slate-900 dark:text-white">${escHtml(residentPhone)}</span></div>
                                 <div class="mt-3 pt-3 border-t border-slate-200 dark:border-slate-600">
                                     <div class="text-xs font-bold text-slate-500 uppercase mb-1">New Active Password:</div>
                                     <div class="flex items-center justify-between bg-white dark:bg-slate-900 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 font-mono text-base font-bold text-blue-600 dark:text-blue-400">
-                                        <span>${pwd}</span>
-                                        <button type="button" onclick="window.copyPasswordText('${pwd}');" class="text-xs bg-blue-50 hover:bg-blue-100 text-blue-600 px-2.5 py-1 rounded-md font-sans font-semibold flex items-center gap-1">
+                                        <span>${escHtml(pwd)}</span>
+                                        <button type="button" data-copy-pwd="${escHtml(pwd)}" onclick="window.copyPasswordText(this.dataset.copyPwd);" class="text-xs bg-blue-50 hover:bg-blue-100 text-blue-600 px-2.5 py-1 rounded-md font-sans font-semibold flex items-center gap-1">
                                             <i class="fa-regular fa-copy"></i> Copy
                                         </button>
                                     </div>
@@ -328,12 +328,12 @@
                         title: 'Password Updated!',
                         html: `
                             <div class="text-left bg-slate-50 dark:bg-slate-700/60 p-4 rounded-xl border border-slate-200 dark:border-slate-600 mt-3 space-y-2">
-                                <div class="text-sm"><span class="font-bold text-slate-700 dark:text-slate-300">Resident:</span> <span class="font-semibold text-slate-900 dark:text-white">${residentLabel}</span></div>
+                                <div class="text-sm"><span class="font-bold text-slate-700 dark:text-slate-300">Resident:</span> <span class="font-semibold text-slate-900 dark:text-white">${escHtml(residentLabel)}</span></div>
                                 <div class="mt-3 pt-3 border-t border-slate-200 dark:border-slate-600">
                                     <div class="text-xs font-bold text-slate-500 uppercase mb-1">New Active Password:</div>
                                     <div class="flex items-center justify-between bg-white dark:bg-slate-900 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 font-mono text-base font-bold text-blue-600 dark:text-blue-400">
-                                        <span>${pwd}</span>
-                                        <button type="button" onclick="window.copyPasswordText('${pwd}');" class="text-xs bg-blue-50 hover:bg-blue-100 text-blue-600 px-2.5 py-1 rounded-md font-sans font-semibold flex items-center gap-1">
+                                        <span>${escHtml(pwd)}</span>
+                                        <button type="button" data-copy-pwd="${escHtml(pwd)}" onclick="window.copyPasswordText(this.dataset.copyPwd);" class="text-xs bg-blue-50 hover:bg-blue-100 text-blue-600 px-2.5 py-1 rounded-md font-sans font-semibold flex items-center gap-1">
                                             <i class="fa-regular fa-copy"></i> Copy
                                         </button>
                                     </div>
@@ -361,16 +361,16 @@
     const requestsData = [
         @foreach($requests as $req)
         {
-            id: {{ $req->id }},
-            student_name: "{{ addslashes($req->student ? $req->student->full_name : ($req->user ? $req->user->name : 'Resident')) }}",
-            phone: "{{ $req->phone }}",
-            room: "{{ addslashes(($req->student && $req->student->room ? $req->student->room->room_number : 'N/A') . ' (' . ($req->student && $req->student->bed ? $req->student->bed->bed_code : 'N/A') . ')') }}",
-            branch: "{{ addslashes($req->branch ? $req->branch->name : 'N/A') }}",
-            notes: "{{ addslashes($req->notes ?? 'Password reset assistance requested') }}",
-            status: "{{ $req->status }}",
-            requested_at: "{{ $req->created_at ? $req->created_at->format('d M Y, h:i A') : 'N/A' }}",
-            resolved_at: "{{ $req->resolved_at ? $req->resolved_at->format('d M Y, h:i A') : '—' }}",
-            resolver: "{{ addslashes($req->resolver ? $req->resolver->name : '—') }}"
+            id: {{ (int) $req->id }},
+            student_name: @json($req->student ? $req->student->full_name : ($req->user ? $req->user->name : 'Resident')),
+            phone: @json($req->phone),
+            room: @json(($req->student && $req->student->room ? $req->student->room->room_number : 'N/A') . ' (' . ($req->student && $req->student->bed ? $req->student->bed->bed_code : 'N/A') . ')'),
+            branch: @json($req->branch ? $req->branch->name : 'N/A'),
+            notes: @json($req->notes ?? 'Password reset assistance requested'),
+            status: @json($req->status),
+            requested_at: @json($req->created_at ? $req->created_at->format('d M Y, h:i A') : 'N/A'),
+            resolved_at: @json($req->resolved_at ? $req->resolved_at->format('d M Y, h:i A') : '—'),
+            resolver: @json($req->resolver ? $req->resolver->name : '—')
         },
         @endforeach
     ];
@@ -390,8 +390,8 @@
                 formatter: function(cell) {
                     const row = cell.getRow().getData();
                     return `<div>
-                                <div class="font-semibold text-slate-900 dark:text-slate-100">${cell.getValue()}</div>
-                                <div class="text-xs text-slate-500 font-mono">${row.phone}</div>
+                                <div class="font-semibold text-slate-900 dark:text-slate-100">${escHtml(cell.getValue())}</div>
+                                <div class="text-xs text-slate-500 font-mono">${escHtml(row.phone)}</div>
                             </div>`;
                 }
             },

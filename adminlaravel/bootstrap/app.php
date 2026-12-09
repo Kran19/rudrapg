@@ -1,6 +1,8 @@
 <?php
 
+use App\Http\Middleware\EnsureActiveUser;
 use App\Http\Middleware\EnsureRole;
+use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -22,10 +24,12 @@ return Application::configure(basePath: dirname(__DIR__))
             '172.16.0.0/12',
             '192.168.0.0/16',
         ]);
+        $middleware->append(SecurityHeaders::class);
         $middleware->web(append: [
             AuthenticateSession::class,
         ]);
         $middleware->alias([
+            'active' => EnsureActiveUser::class,
             'role' => EnsureRole::class,
         ]);
     })

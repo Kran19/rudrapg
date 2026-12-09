@@ -288,27 +288,27 @@
         placeholder: "No Electricity Submissions Found",
         columns: [
             {title: "Reading ID", field: "code", minWidth: 120, formatter: function(cell){
-                return "<span class='text-blue-600 hover:text-blue-800 dark:text-blue-400 font-semibold cursor-pointer underline'>" + cell.getValue() + "</span>";
+                return "<span class='text-blue-600 hover:text-blue-800 dark:text-blue-400 font-semibold cursor-pointer underline'>" + escHtml(cell.getValue()) + "</span>";
             }, cellClick: function(e, cell){
                 var data = cell.getRow().getData();
                 window.dispatchEvent(new CustomEvent('open-audit-modal', { detail: data }));
             }},
             {title: "Student Name", field: "student", minWidth: 150, formatter: function(cell){
-                return "<strong class='text-slate-900 dark:text-slate-100'>" + cell.getValue() + "</strong>";
+                return "<strong class='text-slate-900 dark:text-slate-100'>" + escHtml(cell.getValue()) + "</strong>";
             }},
             {title: "Room No.", field: "room", minWidth: 95},
             {title: "Cycle / Month", field: "reading_month", minWidth: 140},
             {title: "Previous", field: "prev_reading", minWidth: 105, formatter: function(cell){
-                return cell.getValue() + " kWh";
+                return escHtml(cell.getValue()) + " kWh";
             }},
             {title: "Current", field: "curr_reading", minWidth: 105, formatter: function(cell){
-                return cell.getValue() + " kWh";
+                return escHtml(cell.getValue()) + " kWh";
             }},
             {title: "Units Consumed", field: "units", minWidth: 120, formatter: function(cell){
-                return "<strong>" + cell.getValue() + " Units</strong>";
+                return "<strong>" + escHtml(cell.getValue()) + " Units</strong>";
             }},
             {title: "Bill Amount", field: "total", minWidth: 110, formatter: function(cell){
-                return "<strong class='text-emerald-600 dark:text-emerald-400 font-bold'>" + cell.getValue() + "</strong>";
+                return "<strong class='text-emerald-600 dark:text-emerald-400 font-bold'>" + escHtml(cell.getValue()) + "</strong>";
             }},
             {title: "Status", field: "status", minWidth: 120, formatter: function(cell){
                 var val = (cell.getValue() || '').toUpperCase();

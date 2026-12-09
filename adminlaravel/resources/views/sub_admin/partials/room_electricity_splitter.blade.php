@@ -490,16 +490,16 @@
                 card.innerHTML = 
                     '<div class="flex items-center justify-between mb-2">' +
                         '<span class="font-bold text-xs text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 rounded-md">' +
-                            p.label +
+                            escHtml(p.label) +
                         '</span>' +
-                        '<span class="text-[11px] font-semibold text-slate-500">' + p.count + ' Occupant' + (p.count > 1 ? 's' : '') + '</span>' +
+                        '<span class="text-[11px] font-semibold text-slate-500">' + escHtml(p.count) + ' Occupant' + (p.count > 1 ? 's' : '') + '</span>' +
                     '</div>' +
                     '<div class="text-[11px] text-slate-600 dark:text-slate-300 space-y-1 mb-2.5">' +
                         '<div class="flex justify-between"><span>Period Cost:</span> <strong>₹' + Number(p.period_cost).toLocaleString() + '</strong></div>' +
                         '<div class="flex justify-between text-amber-600 dark:text-amber-400"><span>Share per person:</span> <strong class="text-sm">₹' + Number(p.cost_per_person).toLocaleString() + '</strong></div>' +
                     '</div>' +
-                    '<div class="text-[10px] text-slate-400 dark:text-slate-500 pt-2 border-t border-slate-100 dark:border-slate-700/50 truncate" title="' + p.occupant_names.join(', ') + '">' +
-                        '<i class="fa-solid fa-users mr-1"></i> ' + (p.occupant_names.join(', ') || 'No active occupants') +
+                    '<div class="text-[10px] text-slate-400 dark:text-slate-500 pt-2 border-t border-slate-100 dark:border-slate-700/50 truncate" title="' + escHtml(p.occupant_names.join(', ')) + '">' +
+                        '<i class="fa-solid fa-users mr-1"></i> ' + (escHtml(p.occupant_names.join(', ')) || 'No active occupants') +
                     '</div>';
                 periodsContainer.appendChild(card);
             });
@@ -528,19 +528,19 @@
 
                 row.innerHTML = 
                     '<td class="py-3 px-4 font-bold text-slate-900 dark:text-white">' +
-                        '<div>' + s.name + '</div>' +
-                        '<div class="text-[11px] font-normal text-slate-400">' + s.phone + '</div>' +
+                        '<div>' + escHtml(s.name) + '</div>' +
+                        '<div class="text-[11px] font-normal text-slate-400">' + escHtml(s.phone) + '</div>' +
                     '</td>' +
                     '<td class="py-3 px-3">' +
                         '<span class="bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 font-semibold px-2 py-0.5 rounded text-[11px]">' +
-                            s.bed_code +
+                            escHtml(s.bed_code) +
                         '</span>' +
                     '</td>' +
                     '<td class="py-3 px-3 text-slate-600 dark:text-slate-300 whitespace-nowrap">' +
-                        s.joining_date +
+                        escHtml(s.joining_date) +
                     '</td>' +
                     '<td class="py-3 px-3 font-semibold text-slate-700 dark:text-slate-200">' +
-                        s.days_active + ' / ' + d.days_in_month + ' days' +
+                        escHtml(s.days_active) + ' / ' + escHtml(d.days_in_month) + ' days' +
                     '</td>' +
                     '<td class="py-3 px-4">' +
                         periodPills +
@@ -548,9 +548,9 @@
                     '<td class="py-3 px-4 text-right">' +
                         '<div class="inline-flex items-center gap-1 justify-end">' +
                             '<span class="text-slate-400 font-bold">₹</span>' +
-                            '<input type="number" step="1" value="' + s.calculated_share + '" ' +
-                                   'data-student-id="' + s.student_id + '" ' +
-                                   'data-days-active="' + s.days_active + '" ' +
+                            '<input type="number" step="1" value="' + escHtml(s.calculated_share) + '" ' +
+                                   'data-student-id="' + escHtml(s.student_id) + '" ' +
+                                   'data-days-active="' + escHtml(s.days_active) + '" ' +
                                    'oninput="recalcSplitterSum()" ' +
                                    'class="sp-student-share-input w-24 text-right px-2.5 py-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-amber-500">' +
                         '</div>' +

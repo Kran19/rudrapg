@@ -294,14 +294,14 @@
         columns: [
             {title: "Resident ID", field: "resident_id", minWidth: 120},
             {title: "Student Name", field: "student_name", minWidth: 150, formatter: function(cell){
-                return "<strong class='text-slate-900 dark:text-slate-100'>" + cell.getValue() + "</strong>";
+                return "<strong class='text-slate-900 dark:text-slate-100'>" + escHtml(cell.getValue()) + "</strong>";
             }},
             {title: "Room & Bed", field: "room", minWidth: 130},
             {title: "Total Due", field: "formatted_total", minWidth: 105, formatter: function(cell){
-                return "<span class='font-semibold text-slate-700 dark:text-slate-300'>" + (cell.getValue() || '—') + "</span>";
+                return "<span class='font-semibold text-slate-700 dark:text-slate-300'>" + escHtml(cell.getValue() || '—') + "</span>";
             }},
             {title: "Amount Paid", field: "rent", minWidth: 110, formatter: function(cell){
-                return "<span class='font-bold text-emerald-600 dark:text-emerald-400'>" + cell.getValue() + "</span>";
+                return "<span class='font-bold text-emerald-600 dark:text-emerald-400'>" + escHtml(cell.getValue()) + "</span>";
             }},
             {title: "Amount Left", field: "formatted_left", minWidth: 115, formatter: function(cell){
                 var row = cell.getRow().getData();
@@ -315,7 +315,7 @@
             {title: "Mode", field: "payment_mode", minWidth: 95},
             {title: "Ref / UTR", field: "utr", minWidth: 140, formatter: function(cell){
                 var row = cell.getRow().getData();
-                var utr = row.utr || 'N/A';
+                var utr = escHtml(row.utr || 'N/A');
                 if (row.proof_url) {
                     return '<div class="flex items-center gap-1.5 font-mono text-xs"><span class="truncate">' + utr + '</span><button type="button" class="text-blue-600 hover:text-blue-800 dark:text-blue-400 p-0.5 view-proof-btn" title="View Uploaded Payment Proof"><i class="fa-solid fa-eye text-xs"></i></button></div>';
                 }

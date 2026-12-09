@@ -31,20 +31,20 @@ Route::prefix('v1')->group(function () {
         ]);
     })->middleware('throttle:60,1');
 
-    // Protected Routes (Sanctum Auth)
-    Route::middleware('auth:sanctum')->group(function () {
+    // Protected Routes (Sanctum Auth + Active Account Check)
+    Route::middleware(['auth:sanctum', 'active'])->group(function () {
 
         // Session & Identity
         Route::get('/auth/me', [AuthController::class, 'me']);
         Route::post('/auth/logout', [AuthController::class, 'logout']);
-        Route::post('/auth/change-password', [AuthController::class, 'changePassword']);
+        Route::post('/auth/change-password', [AuthController::class, 'changePassword'])->middleware('throttle:10,1');
 
         // Student Mobile App Routes
         Route::prefix('student')->middleware('role:STUDENT')->group(function () {
             Route::get('/profile', [StudentApiController::class, 'profile']);
             Route::post('/profile/update', [StudentApiController::class, 'updateProfile']);
             Route::put('/profile', [StudentApiController::class, 'updateProfile']);
-            Route::post('/change-password', [AuthController::class, 'changePassword']);
+            Route::post('/change-password', [AuthController::class, 'changePassword'])->middleware('throttle:10,1');
             Route::post('/payment-proof', [StudentApiController::class, 'uploadPaymentProof']);
             Route::get('/payments', [StudentApiController::class, 'payments']);
             Route::post('/electricity-reading', [StudentApiController::class, 'submitElectricityReading']);

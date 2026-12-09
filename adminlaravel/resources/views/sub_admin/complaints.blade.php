@@ -182,18 +182,18 @@
         placeholder: "No Active Maintenance Tickets",
         columns: [
             {title: "Ticket No", field: "ticket", minWidth: 120, formatter: function(cell){
-                return "<code class='bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 px-2 py-0.5 rounded text-xs font-mono'>" + cell.getValue() + "</code>";
+                return "<code class='bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 px-2 py-0.5 rounded text-xs font-mono'>" + escHtml(cell.getValue()) + "</code>";
             }},
             {title: "Student Name", field: "student", minWidth: 140, formatter: function(cell){
-                return "<strong class='text-slate-900 dark:text-slate-100'>" + cell.getValue() + "</strong>";
+                return "<strong class='text-slate-900 dark:text-slate-100'>" + escHtml(cell.getValue()) + "</strong>";
             }},
             {title: "Room No", field: "room", minWidth: 90},
             {title: "Category", field: "category", minWidth: 110, formatter: function(cell){
-                return '<span class="bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-xs font-medium px-2.5 py-1 rounded-md">' + cell.getValue() + '</span>';
+                return '<span class="bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-xs font-medium px-2.5 py-1 rounded-md">' + escHtml(cell.getValue()) + '</span>';
             }},
             {title: "Complain", field: "title", minWidth: 150},
             {title: "Reason", field: "description", minWidth: 200, formatter: function(cell){
-                return '<span class="text-xs text-slate-600 dark:text-slate-400 font-normal line-clamp-2">' + cell.getValue() + '</span>';
+                return '<span class="text-xs text-slate-600 dark:text-slate-400 font-normal line-clamp-2">' + escHtml(cell.getValue()) + '</span>';
             }},
             {title: "Priority", field: "priority", minWidth: 100, formatter: function(cell){
                 var p = cell.getValue();

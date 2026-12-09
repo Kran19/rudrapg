@@ -288,27 +288,27 @@
         placeholder: "No Financial Transactions Found",
         columns: [
             {title: "Txn No.", field: "tx_reference", minWidth: 140, formatter: function(cell){
-                return "<code class='bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 px-2 py-0.5 rounded text-xs font-mono'>" + cell.getValue() + "</code>";
+                return "<code class='bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 px-2 py-0.5 rounded text-xs font-mono'>" + escHtml(cell.getValue()) + "</code>";
             }},
             {title: "Student Name", field: "student_name", minWidth: 140, formatter: function(cell){
-                return "<strong class='text-slate-900 dark:text-slate-100'>" + cell.getValue() + "</strong>";
+                return "<strong class='text-slate-900 dark:text-slate-100'>" + escHtml(cell.getValue()) + "</strong>";
             }},
             {title: "Branch", field: "branch_name", minWidth: 130},
             {title: "Payment For", field: "payment_type", minWidth: 120, formatter: function(cell){
-                var type = cell.getValue();
-                if(type.includes('Rent')) return '<span class="bg-blue-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-md">' + type + '</span>';
-                if(type.includes('Deposit')) return '<span class="bg-purple-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-md">' + type + '</span>';
-                return '<span class="bg-cyan-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-md">' + type + '</span>';
+                var type = String(cell.getValue() || '');
+                if(type.includes('Rent')) return '<span class="bg-blue-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-md">' + escHtml(type) + '</span>';
+                if(type.includes('Deposit')) return '<span class="bg-purple-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-md">' + escHtml(type) + '</span>';
+                return '<span class="bg-cyan-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-md">' + escHtml(type) + '</span>';
             }},
             {title: "Amount", field: "amount", minWidth: 100, formatter: function(cell){
-                return "<strong class='text-slate-900 dark:text-slate-100'>" + cell.getValue() + "</strong>";
+                return "<strong class='text-slate-900 dark:text-slate-100'>" + escHtml(cell.getValue()) + "</strong>";
             }},
             {title: "Payment Mode", field: "payment_mode", minWidth: 110, formatter: function(cell){
-                return "<span class='font-semibold text-xs text-slate-700 dark:text-slate-300'>" + cell.getValue() + "</span>";
+                return "<span class='font-semibold text-xs text-slate-700 dark:text-slate-300'>" + escHtml(cell.getValue()) + "</span>";
             }},
             {title: "Ref / UTR No.", field: "utr", minWidth: 140, formatter: function(cell){
                 var row = cell.getRow().getData();
-                var utr = row.utr || 'N/A';
+                var utr = escHtml(row.utr || 'N/A');
                 if (row.proof_image) {
                     return '<div class="flex items-center gap-1.5 font-mono text-xs"><span class="truncate">' + utr + '</span><button type="button" class="text-blue-600 hover:text-blue-800 dark:text-blue-400 p-0.5 view-proof-btn" title="View Uploaded Payment Proof"><i class="fa-solid fa-eye text-xs"></i></button></div>';
                 }

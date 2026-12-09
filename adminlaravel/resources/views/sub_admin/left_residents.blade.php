@@ -544,13 +544,13 @@
                     var d = cell.getData();
                     return `
                         <div class="flex items-center gap-3 py-1">
-                            <img src="${d.profile_photo}" class="w-9 h-9 rounded-xl object-cover border border-slate-200 dark:border-slate-700 shrink-0">
+                            <img src="${escHtml(d.profile_photo)}" class="w-9 h-9 rounded-xl object-cover border border-slate-200 dark:border-slate-700 shrink-0">
                             <div class="overflow-hidden">
-                                <div class="font-bold text-slate-900 dark:text-slate-100 text-xs truncate">${d.full_name}</div>
+                                <div class="font-bold text-slate-900 dark:text-slate-100 text-xs truncate">${escHtml(d.full_name)}</div>
                                 <div class="text-[10px] text-slate-500 font-medium flex items-center gap-1.5 mt-0.5">
-                                    <span class="font-mono text-blue-600 dark:text-blue-400 font-bold">${d.app_reference}</span>
+                                    <span class="font-mono text-blue-600 dark:text-blue-400 font-bold">${escHtml(d.app_reference)}</span>
                                     <span>•</span>
-                                    <span>${d.phone}</span>
+                                    <span>${escHtml(d.phone)}</span>
                                 </div>
                             </div>
                         </div>
@@ -565,8 +565,8 @@
                     var d = cell.getData();
                     return `
                         <div class="text-xs">
-                            <span class="font-bold text-slate-800 dark:text-slate-200">Room ${d.room_number}</span>
-                            <span class="text-[11px] text-slate-500 block">Bed ${d.bed_code}</span>
+                            <span class="font-bold text-slate-800 dark:text-slate-200">Room ${escHtml(d.room_number)}</span>
+                            <span class="text-[11px] text-slate-500 block">Bed ${escHtml(d.bed_code)}</span>
                         </div>
                     `;
                 }
@@ -579,10 +579,10 @@
                     var d = cell.getData();
                     return `
                         <div class="text-xs">
-                            <span class="font-bold text-slate-800 dark:text-slate-200">${d.exit_date}</span>
+                            <span class="font-bold text-slate-800 dark:text-slate-200">${escHtml(d.exit_date)}</span>
                             <div class="text-[10px] text-slate-500 mt-0.5 flex items-center gap-1">
-                                <span>Joined: ${d.joining_date}</span>
-                                <span class="px-1.5 py-0.2 bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400 rounded font-bold">${d.stay_duration}</span>
+                                <span>Joined: ${escHtml(d.joining_date)}</span>
+                                <span class="px-1.5 py-0.2 bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400 rounded font-bold">${escHtml(d.stay_duration)}</span>
                             </div>
                         </div>
                     `;
@@ -593,7 +593,7 @@
                 field: "exit_reason", 
                 minWidth: 140,
                 formatter: function(cell) {
-                    return `<span class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200">${cell.getValue()}</span>`;
+                    return `<span class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200">${escHtml(cell.getValue())}</span>`;
                 }
             },
             {
@@ -610,8 +610,8 @@
 
                     return `
                         <div class="text-xs">
-                            <span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${badgeClass}">${status}</span>
-                            <span class="font-bold text-slate-800 dark:text-slate-200 block mt-1">${d.formatted_refund_amount}</span>
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${badgeClass}">${escHtml(status)}</span>
+                            <span class="font-bold text-slate-800 dark:text-slate-200 block mt-1">${escHtml(d.formatted_refund_amount)}</span>
                         </div>
                     `;
                 }

@@ -219,14 +219,14 @@
         placeholder: "No Verification Requests Pending",
         columns: [
             {title: "Booking ID", field: "id", width: 140, formatter: function(cell){
-                return "<code class='bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 px-2 py-0.5 rounded text-xs'>" + cell.getValue() + "</code>";
+                return "<code class='bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 px-2 py-0.5 rounded text-xs'>" + escHtml(cell.getValue()) + "</code>";
             }},
             {title: "Student Name", field: "student_name", formatter: function(cell){
-                return "<strong class='text-slate-900 dark:text-slate-100'>" + cell.getValue() + "</strong>";
+                return "<strong class='text-slate-900 dark:text-slate-100'>" + escHtml(cell.getValue()) + "</strong>";
             }},
             {title: "Phone", field: "phone"},
             {title: "Allocated Spot", field: "room", formatter: function(cell){
-                return '<span class="bg-slate-900 text-white text-xs font-medium px-2.5 py-1 rounded-md">' + cell.getValue() + '</span>';
+                return '<span class="bg-slate-900 text-white text-xs font-medium px-2.5 py-1 rounded-md">' + escHtml(cell.getValue()) + '</span>';
             }},
             {title: "Monthly Rent", field: "rent"},
             {title: "Security Deposit", field: "deposit"},

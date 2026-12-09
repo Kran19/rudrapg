@@ -183,7 +183,7 @@
         columns: [
             {title: "ID", field: "id", minWidth: 110},
             {title: "Sub Admin Name", field: "name", minWidth: 160, formatter: function(cell){
-                return "<strong class='text-slate-900 dark:text-slate-100'>" + cell.getValue() + "</strong>";
+                return "<strong class='text-slate-900 dark:text-slate-100'>" + escHtml(cell.getValue()) + "</strong>";
             }},
             {title: "Email (Login)", field: "email", minWidth: 180},
             {title: "Phone", field: "phone", minWidth: 130},
@@ -191,7 +191,7 @@
                 var branches = cell.getValue() || [];
                 var html = "";
                 branches.forEach(function(b){
-                    html += '<span class="bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold px-2.5 py-1 rounded-md me-1">' + b + '</span>';
+                    html += '<span class="bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold px-2.5 py-1 rounded-md me-1">' + escHtml(b) + '</span>';
                 });
                 return html || '<span class="text-slate-400 text-xs">None</span>';
             }},

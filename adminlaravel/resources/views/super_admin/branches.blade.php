@@ -246,15 +246,15 @@
         placeholder: "No PG Branches Found",
         columns: [
             {title: "Branch Code", field: "code", minWidth: 130, formatter: function(cell){
-                return "<span class='bg-slate-900 text-white font-mono text-xs px-2.5 py-1 rounded-md'>" + cell.getValue() + "</span>";
+                return "<span class='bg-slate-900 text-white font-mono text-xs px-2.5 py-1 rounded-md'>" + escHtml(cell.getValue()) + "</span>";
             }},
             {title: "Branch Name", field: "name", minWidth: 180, formatter: function(cell){
-                return "<strong class='text-slate-900 dark:text-slate-100'>" + cell.getValue() + "</strong>";
+                return "<strong class='text-slate-900 dark:text-slate-100'>" + escHtml(cell.getValue()) + "</strong>";
             }},
             {title: "City", field: "city", minWidth: 110},
             {title: "Manager", field: "manager_name", minWidth: 140},
             {title: "Unit Rate", field: "electricity_unit_rate", minWidth: 120, formatter: function(cell){
-                return "₹" + cell.getValue() + " / unit";
+                return "₹" + escHtml(cell.getValue()) + " / unit";
             }},
             {title: "QR Standee", field: "qr_code_hash", minWidth: 120, formatter: function(cell){
                 return '<button class="border border-blue-600 text-blue-600 hover:bg-blue-50 text-xs font-semibold py-1 px-2.5 rounded-lg transition-colors flex items-center gap-1"><i class="fa-solid fa-qrcode"></i> View QR</button>';

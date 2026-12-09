@@ -137,7 +137,7 @@
             {title: "Time", field: "timestamp", width: 140},
             {title: "User / Role", field: "user", width: 220},
             {title: "Action Performed", field: "action", formatter: function(cell){
-                return "<strong class='text-slate-900 dark:text-slate-100'>" + cell.getValue() + "</strong>";
+                return "<strong class='text-slate-900 dark:text-slate-100'>" + escHtml(cell.getValue()) + "</strong>";
             }},
             {title: "Details", field: "details"},
         ],

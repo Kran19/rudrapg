@@ -24,7 +24,7 @@ Route::get('/download-app', [WebAuthController::class, 'downloadApp'])->name('do
 
 // Authenticated Account & Security Routes (Both Super Admin and Sub Admin)
 Route::middleware(['auth', 'role:SUPER_ADMIN,SUB_ADMIN'])->group(function () {
-    Route::post('/account/change-password', [WebAuthController::class, 'changePassword'])->name('account.change_password');
+    Route::post('/account/change-password', [WebAuthController::class, 'changePassword'])->middleware('throttle:10,1')->name('account.change_password');
 });
 
 // Public Legal Routes (App Store & Google Play Store Compliance)
@@ -75,7 +75,7 @@ Route::middleware(['auth', 'role:SUPER_ADMIN'])->prefix('super-admin')->name('su
     Route::get('/password-requests', [SuperAdminController::class, 'passwordRequests'])->name('password_requests');
     Route::post('/password-requests/{id}/reset', [SuperAdminController::class, 'resetPasswordRequest'])->name('password_requests.reset');
     Route::post('/students/{id}/reset-password', [SuperAdminController::class, 'directResetPassword'])->name('students.reset_password');
-    Route::post('/change-password', [WebAuthController::class, 'changePassword'])->name('change_password');
+    Route::post('/change-password', [WebAuthController::class, 'changePassword'])->middleware('throttle:10,1')->name('change_password');
 });
 
 // Sub Admin Protected Routes (Accessible by Sub Admin and Super Admin)
@@ -125,5 +125,5 @@ Route::middleware(['auth', 'role:SUPER_ADMIN,SUB_ADMIN'])->prefix('sub-admin')->
     Route::post('/left-residents/{id}/settlement', [SubAdminController::class, 'updateExitSettlement'])->name('left_residents.settlement');
     Route::post('/left-residents/{id}/reinstate', [SubAdminController::class, 'reinstateStudent'])->name('left_residents.reinstate');
     Route::post('/students/{id}/reset-password', [SubAdminController::class, 'directResetPassword'])->name('students.reset_password');
-    Route::post('/change-password', [WebAuthController::class, 'changePassword'])->name('change_password');
+    Route::post('/change-password', [WebAuthController::class, 'changePassword'])->middleware('throttle:10,1')->name('change_password');
 });

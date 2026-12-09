@@ -136,10 +136,14 @@ class AuthController extends Controller
         }
 
         if (! $user) {
+            // Return uniform 200 response to prevent phone/email account enumeration
             return response()->json([
-                'status' => 'error',
-                'message' => 'No account found with this mobile number. Please verify your number or register at your branch reception.',
-            ], 404);
+                'status' => 'success',
+                'message' => 'If an active resident account matches those details, a password reset request has been logged for your PG Manager & Admin.',
+                'data' => [
+                    'status' => 'PENDING',
+                ],
+            ], 200);
         }
 
         $student = \App\Models\Student::where('user_id', $user->id)->first();

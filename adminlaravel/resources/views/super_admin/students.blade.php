@@ -389,14 +389,14 @@
         placeholder: "No Student Records Found",
         columns: [
             {title: "Student ID", field: "id", minWidth: 140, formatter: function(cell){
-                return "<code class='bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 px-2 py-0.5 rounded text-xs font-mono'>" + cell.getValue() + "</code>";
+                return "<code class='bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 px-2 py-0.5 rounded text-xs font-mono'>" + escHtml(cell.getValue()) + "</code>";
             }},
             {title: "Full Name", field: "full_name", minWidth: 160, formatter: function(cell){
-                return "<strong class='text-slate-900 dark:text-slate-100'>" + cell.getValue() + "</strong>";
+                return "<strong class='text-slate-900 dark:text-slate-100'>" + escHtml(cell.getValue()) + "</strong>";
             }},
             {title: "Phone Number", field: "phone", minWidth: 130},
             {title: "PG Branch", field: "branch_name", minWidth: 145, formatter: function(cell){
-                return '<span class="bg-slate-900 dark:bg-slate-850 text-white text-[11px] font-extrabold px-2.5 py-1 rounded-md">' + cell.getValue() + '</span>';
+                return '<span class="bg-slate-900 dark:bg-slate-850 text-white text-[11px] font-extrabold px-2.5 py-1 rounded-md">' + escHtml(cell.getValue()) + '</span>';
             }},
             {title: "Room & Bed", field: "room_bed", minWidth: 140},
             {title: "Joining Date", field: "joining_date", minWidth: 120},
@@ -405,7 +405,7 @@
                 if (val === "VERIFIED" || val === "APPROVED") {
                     return '<span class="bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-400 text-xs font-bold px-2.5 py-1 rounded-full">Verified</span>';
                 }
-                return '<span class="bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400 text-xs font-bold px-2.5 py-1 rounded-full">' + (val ? val.replace('_', ' ') : 'Pending') + '</span>';
+                return '<span class="bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400 text-xs font-bold px-2.5 py-1 rounded-full">' + escHtml(val ? val.replace('_', ' ') : 'Pending') + '</span>';
             }},
             {title: "Rent Status", field: "rent_status", minWidth: 120, formatter: function(cell){
                 var val = (cell.getValue() || '').toUpperCase();
@@ -437,8 +437,8 @@
                     const generated = 'Rudra@' + Math.floor(1000 + Math.random() * 9000);
                     Swal.fire({
                         title: 'Set Student Password',
-                        html: `<p class="text-sm text-slate-600 dark:text-slate-300 mb-3">Set new login password for <b>${data.full_name}</b> (${data.phone}):</p>` +
-                              `<input id="swal-new-pw" class="swal2-input font-mono" placeholder="Minimum 6 characters" value="${generated}">`,
+                        html: `<p class="text-sm text-slate-600 dark:text-slate-300 mb-3">Set new login password for <b>${escHtml(data.full_name)}</b> (${escHtml(data.phone)}):</p>` +
+                              `<input id="swal-new-pw" class="swal2-input font-mono" placeholder="Minimum 6 characters" value="${escHtml(generated)}">`,
                         icon: 'question',
                         showCancelButton: true,
                         confirmButtonText: 'Save & Activate Password',
@@ -466,7 +466,7 @@
                                 if (resp.status === 'success') {
                                     Swal.fire({
                                         title: 'Password Activated!',
-                                        html: `New password for <b>${data.full_name}</b> is:<br><div class="my-3 p-3 bg-slate-100 dark:bg-slate-700 rounded-xl font-mono text-xl text-blue-600 font-bold select-all">${result.value}</div><span class="text-xs text-slate-500">Please share this password with the student.</span>`,
+                                        html: `New password for <b>${escHtml(data.full_name)}</b> is:<br><div class="my-3 p-3 bg-slate-100 dark:bg-slate-700 rounded-xl font-mono text-xl text-blue-600 font-bold select-all">${escHtml(result.value)}</div><span class="text-xs text-slate-500">Please share this password with the student.</span>`,
                                         icon: 'success'
                                     });
                                 } else {

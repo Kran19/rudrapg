@@ -137,11 +137,11 @@
         placeholder: "No System Audit Activity Found",
         columns: [
             {title: "ID", field: "id", minWidth: 80},
-            {title: "Timestamp", field: "timestamp", minWidth: 160, formatter: function(cell) { return "<span class='text-slate-700 dark:text-slate-300'>" + cell.getValue() + "</span>"; }},
-            {title: "User", field: "user", minWidth: 180, formatter: function(cell) { return "<span class='text-slate-900 dark:text-slate-100 font-semibold'>" + cell.getValue() + "</span>"; }},
-            {title: "Action Performed", field: "action", minWidth: 200, formatter: function(cell) { return "<span class='text-slate-700 dark:text-slate-300'>" + cell.getValue() + "</span>"; }},
+            {title: "Timestamp", field: "timestamp", minWidth: 160, formatter: function(cell) { return "<span class='text-slate-700 dark:text-slate-300'>" + escHtml(cell.getValue()) + "</span>"; }},
+            {title: "User", field: "user", minWidth: 180, formatter: function(cell) { return "<span class='text-slate-900 dark:text-slate-100 font-semibold'>" + escHtml(cell.getValue()) + "</span>"; }},
+            {title: "Action Performed", field: "action", minWidth: 200, formatter: function(cell) { return "<span class='text-slate-700 dark:text-slate-300'>" + escHtml(cell.getValue()) + "</span>"; }},
             {title: "Module", field: "module", minWidth: 110, formatter: function(cell){
-                return '<span class="bg-slate-900 text-white text-xs font-medium px-2 py-0.5 rounded">' + cell.getValue() + '</span>';
+                return '<span class="bg-slate-900 text-white text-xs font-medium px-2 py-0.5 rounded">' + escHtml(cell.getValue()) + '</span>';
             }},
             {title: "IP Address", field: "ip", minWidth: 120},
         ]

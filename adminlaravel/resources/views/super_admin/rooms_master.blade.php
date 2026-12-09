@@ -1312,13 +1312,13 @@ function roomsMatrix() {
                 placeholder: "No Rooms Found",
                 columns: [
                     {title: "Room No", field: "room_number", minWidth: 110, formatter: function(cell){
-                        return "<strong class='text-slate-900 dark:text-slate-100'>Room " + cell.getValue() + "</strong>";
+                        return "<strong class='text-slate-900 dark:text-slate-100'>Room " + escHtml(cell.getValue()) + "</strong>";
                     }},
                     {title: "Branch", field: "branch_name", minWidth: 130},
                     {title: "Floor", field: "floor", minWidth: 110, formatter: function(cell){
                         return parseInt(cell.getValue()) === 0 
                             ? '<span class="font-bold text-blue-600 dark:text-blue-400">Ground Floor (0)</span>' 
-                            : 'Floor ' + cell.getValue();
+                            : 'Floor ' + escHtml(cell.getValue());
                     }},
                     {title: "Sharing Type", field: "sharing_type", minWidth: 130},
                     {title: "AC Status", field: "is_ac", minWidth: 100, formatter: function(cell){
@@ -1330,7 +1330,7 @@ function roomsMatrix() {
                     {title: "Deposit", field: "deposit", minWidth: 110, formatter: function(cell){ return "₹" + Number(cell.getValue()).toLocaleString(); }},
                     {title: "Capacity / Occupancy", field: "occupied_beds", minWidth: 150, formatter: function(cell){
                         var total = cell.getRow().getData().total_beds;
-                        return "<span class='font-bold'>" + cell.getValue() + " / " + total + "</span> beds";
+                        return "<span class='font-bold'>" + escHtml(cell.getValue()) + " / " + escHtml(total) + "</span> beds";
                     }},
                     {title: "Status", field: "status", minWidth: 110, formatter: function(cell){
                         return cell.getValue() === "Full" 

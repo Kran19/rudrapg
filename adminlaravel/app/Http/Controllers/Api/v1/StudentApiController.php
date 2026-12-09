@@ -69,7 +69,7 @@ class StudentApiController extends Controller
 
         $validated = $request->validate([
             'full_name' => ['sometimes', 'required', 'string', 'min:3', 'max:255'],
-            'email' => ['sometimes', 'required', 'email', 'max:255'],
+            'email' => ['sometimes', 'required', 'email', 'max:255', \Illuminate\Validation\Rule::unique('users', 'email')->ignore($student->user_id)],
             'joining_date' => ['nullable', 'date'],
             'parent_name' => ['nullable', 'string', 'max:255'],
             'parent_phone' => ['nullable', 'string'],

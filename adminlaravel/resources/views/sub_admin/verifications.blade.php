@@ -536,10 +536,10 @@
         placeholder: "No Booking Verification Requests Pending",
         columns: [
             {title: "Booking ID", field: "id", minWidth: 150, formatter: function(cell){
-                return "<code class='bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 px-2 py-0.5 rounded text-xs font-mono border border-slate-200 dark:border-slate-700'>" + cell.getValue() + "</code>";
+                return "<code class='bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 px-2 py-0.5 rounded text-xs font-mono border border-slate-200 dark:border-slate-700'>" + escHtml(cell.getValue()) + "</code>";
             }},
             {title: "Student Name", field: "student_name", minWidth: 160, formatter: function(cell){
-                return "<strong class='text-slate-900 dark:text-slate-100'>" + cell.getValue() + "</strong>";
+                return "<strong class='text-slate-900 dark:text-slate-100'>" + escHtml(cell.getValue()) + "</strong>";
             }},
             {title: "Phone", field: "phone", minWidth: 130},
             {title: "Requested Bed", field: "bed_code", minWidth: 160, formatter: function(cell){
@@ -548,21 +548,21 @@
                 if (!room || room === "Pending" || room === "Unassigned") {
                     return "<span class='text-amber-600 font-semibold text-xs'><i class='fa-solid fa-bed mr-1'></i> Pending Assignment</span>";
                 }
-                return "Room " + room + " (" + bed + ")";
+                return "Room " + escHtml(room) + " (" + escHtml(bed) + ")";
             }},
             {title: "Rent", field: "rent", minWidth: 140, formatter: function(cell){
                 var val = cell.getValue();
                 if (!val || val === "Pending Room Allocation" || val === "₹0") {
                     return "<span class='text-slate-400 italic text-xs'>Pending Allocation</span>";
                 }
-                return "<strong class='text-slate-900 dark:text-slate-100'>" + val + "</strong>";
+                return "<strong class='text-slate-900 dark:text-slate-100'>" + escHtml(val) + "</strong>";
             }},
             {title: "Deposit", field: "deposit", minWidth: 140, formatter: function(cell){
                 var val = cell.getValue();
                 if (!val || val === "Pending Room Allocation" || val === "₹0") {
                     return "<span class='text-slate-400 italic text-xs'>Pending Allocation</span>";
                 }
-                return "<strong class='text-slate-900 dark:text-slate-100'>" + val + "</strong>";
+                return "<strong class='text-slate-900 dark:text-slate-100'>" + escHtml(val) + "</strong>";
             }},
             {title: "Date", field: "date", minWidth: 120},
             {title: "Status", field: "status", minWidth: 180, formatter: function(cell){
