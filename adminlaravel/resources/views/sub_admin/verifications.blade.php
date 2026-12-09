@@ -39,11 +39,20 @@
 
     <!-- Tabulator Verification Table -->
         <div class="bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xs mb-8 overflow-x-auto">
-        <div class="flex items-center justify-between gap-4 mb-4">
-            <input type="text" id="verify-search" 
-                   class="px-3.5 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm w-full sm:w-72 focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-slate-100" 
-                   placeholder="🔍 Search applicant name, room...">
-            <button id="export-verifications-csv" class="border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-semibold px-4 py-2.5 rounded-xl transition-all flex items-center gap-2">
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 mb-4">
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full sm:w-auto">
+                <input type="text" id="verify-search" 
+                       class="px-3.5 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm w-full sm:w-72 focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-slate-100" 
+                       placeholder="🔍 Search applicant name, room...">
+                <select id="verify-status-filter"
+                        class="px-3.5 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <option value="">All Statuses</option>
+                    <option value="PENDING">Pending / In Progress</option>
+                    <option value="APPROVED">Complete & Active</option>
+                    <option value="REJECTED">Rejected</option>
+                </select>
+            </div>
+            <button id="export-verifications-csv" class="border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-semibold px-4 py-2.5 rounded-xl transition-all flex items-center justify-center gap-2">
                 <i class="fa-solid fa-file-csv"></i> Export Queue CSV
             </button>
         </div>
@@ -60,7 +69,7 @@
          x-transition:leave-end="opacity-0"
          class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
         
-        <div @click.away="verifyModalOpen = false" 
+        <div @click.away="if (!document.querySelector('.swal2-container') && !lightboxOpen) verifyModalOpen = false" 
              class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl border border-slate-100 dark:border-slate-700 w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden transform transition-all">
             
             <div class="bg-slate-900 text-white p-5 flex items-center justify-between">
@@ -72,8 +81,20 @@
                 </button>
             </div>
 
+            <!-- Rejected Banner (When Application is Rejected) -->
+            <template x-if="activeStudent.is_rejected">
+                <div class="px-6 py-3 bg-rose-50 dark:bg-rose-950/60 border-b border-rose-200 dark:border-rose-900 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div class="flex items-center gap-2 text-rose-700 dark:text-rose-300 font-bold">
+                        <i class="fa-solid fa-circle-xmark text-base text-rose-600 dark:text-rose-400"></i>
+                        <span>Application Rejected</span>
+                        <span x-show="activeStudent.rejection_reason" class="font-normal text-rose-600 dark:text-rose-300" x-text="'— ' + activeStudent.rejection_reason"></span>
+                    </div>
+                    <span x-show="activeStudent.processed_at" class="text-[11px] font-medium text-rose-500 dark:text-rose-400" x-text="'Rejected on: ' + activeStudent.processed_at"></span>
+                </div>
+            </template>
+
             <!-- Sequential Step Progression Stepper Bar -->
-            <div class="px-6 py-2.5 bg-slate-100 dark:bg-slate-900/90 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs font-semibold">
+            <div x-show="!activeStudent.is_rejected" class="px-6 py-2.5 bg-slate-100 dark:bg-slate-900/90 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs font-semibold">
                 <div class="flex items-center gap-1.5" :class="activeStudent.is_kyc_approved ? 'text-emerald-600 dark:text-emerald-400' : 'text-blue-600 dark:text-blue-400'">
                     <i class="fa-solid" :class="activeStudent.is_kyc_approved ? 'fa-circle-check text-emerald-500' : 'fa-circle-dot text-blue-500'"></i>
                     <span>Step 1: KYC Audit</span>
@@ -267,6 +288,7 @@
                             <div class="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-1 text-center relative group cursor-pointer overflow-hidden"
                                  @click="activeStudent.profile_photo && $dispatch('open-lightbox', { src: activeStudent.profile_photo, title: 'Profile Photo - ' + activeStudent.student_name })">
                                 <template x-if="activeStudent.profile_photo">
+                                    <div class="relative">
                                         <img :src="activeStudent.profile_photo" 
                                              x-on:error="$event.target.src = 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80'"
                                              class="w-full h-28 object-cover rounded-lg group-hover:scale-105 transition-all">
@@ -424,39 +446,55 @@
 
             <!-- Footer Actions with Sequential Step Triggers -->
             <div x-show="activeStudent" class="p-4 bg-slate-50 dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
-                <button type="button" @click="rejectBooking(activeStudent)" 
-                        class="px-4 py-2 text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-900/30 border border-rose-200 dark:border-rose-900 rounded-xl transition-colors">
-                    <i class="fa-solid fa-xmark mr-1"></i> Reject Application
-                </button>
-                
-                <div class="flex items-center gap-2">
-                    <!-- Step 1 Trigger -->
-                    <button type="button" @click="approveKycOnly(activeStudent)" 
-                            :disabled="activeStudent.is_kyc_approved"
-                            :class="activeStudent.is_kyc_approved ? 'bg-emerald-50 text-emerald-700 border-emerald-200 cursor-default dark:bg-emerald-900/30 dark:text-emerald-400' : 'bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 hover:bg-blue-100 border-blue-200 cursor-pointer shadow-xs'"
-                            class="px-4 py-2 text-xs font-bold border rounded-xl transition-all">
-                        <i class="fa-solid" :class="activeStudent.is_kyc_approved ? 'fa-check text-emerald-600' : 'fa-user-check text-blue-600'"></i>
-                        <span x-text="activeStudent.is_kyc_approved ? 'Step 1: KYC Approved ✓' : 'Step 1: Approve Profile KYC'"></span>
-                    </button>
+                <template x-if="activeStudent.is_rejected">
+                    <div class="w-full flex items-center justify-between gap-3">
+                        <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 text-xs font-bold">
+                            <i class="fa-solid fa-ban"></i> This application has been rejected
+                        </span>
+                        <button type="button" @click="verifyModalOpen = false"
+                                class="px-4 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 rounded-xl transition-colors cursor-pointer">
+                            Close
+                        </button>
+                    </div>
+                </template>
 
-                    <!-- Step 2 Trigger -->
-                    <button type="button" @click="assignBedOnly(activeStudent, selectedBedId, editRent, editDeposit)" 
-                            :disabled="!activeStudent.is_kyc_approved || (!selectedBedId && !activeStudent.is_bed_assigned)"
-                            :class="(!activeStudent.is_kyc_approved) ? 'bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed border border-slate-300 dark:border-slate-700' : (activeStudent.is_bed_assigned ? 'bg-amber-50 dark:bg-amber-900/30 text-amber-800 dark:text-amber-300 border border-amber-200 cursor-pointer' : (selectedBedId ? 'bg-amber-500 hover:bg-amber-600 text-white cursor-pointer shadow-sm' : 'bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed'))"
-                            class="px-4 py-2 text-xs font-bold rounded-xl transition-all">
-                        <i class="fa-solid" :class="(!activeStudent.is_kyc_approved) ? 'fa-lock' : (activeStudent.is_bed_assigned ? 'fa-bed' : 'fa-bed')"></i>
-                        <span x-text="(!activeStudent.is_kyc_approved) ? 'Step 2: Locked (KYC First)' : (activeStudent.is_bed_assigned ? ('Step 2: Assigned (Room ' + activeStudent.room_number + ')') : 'Step 2: Assign Room & Bed')"></span>
-                    </button>
+                <template x-if="!activeStudent.is_rejected">
+                    <div class="w-full flex flex-wrap items-center justify-between gap-3">
+                        <button type="button" @click.stop="rejectBooking(activeStudent)" 
+                                class="px-4 py-2 text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-900/30 border border-rose-200 dark:border-rose-900 rounded-xl transition-colors cursor-pointer">
+                            <i class="fa-solid fa-xmark mr-1"></i> Reject Application
+                        </button>
+                        
+                        <div class="flex flex-wrap items-center gap-2">
+                            <!-- Step 1 Trigger -->
+                            <button type="button" @click.stop="approveKycOnly(activeStudent)" 
+                                    :disabled="activeStudent.is_kyc_approved"
+                                    :class="activeStudent.is_kyc_approved ? 'bg-emerald-50 text-emerald-700 border-emerald-200 cursor-default dark:bg-emerald-900/30 dark:text-emerald-400' : 'bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 hover:bg-blue-100 border-blue-200 cursor-pointer shadow-xs'"
+                                    class="px-4 py-2 text-xs font-bold border rounded-xl transition-all">
+                                <i class="fa-solid" :class="activeStudent.is_kyc_approved ? 'fa-check text-emerald-600' : 'fa-user-check text-blue-600'"></i>
+                                <span x-text="activeStudent.is_kyc_approved ? 'Step 1: KYC Approved ✓' : 'Step 1: Approve Profile KYC'"></span>
+                            </button>
 
-                    <!-- Step 3 Trigger -->
-                    <button type="button" @click="approveBooking(activeStudent, selectedBedId)" 
-                            :disabled="!activeStudent.is_bed_assigned"
-                            :class="(!activeStudent.is_bed_assigned) ? 'bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed border border-slate-300 dark:border-slate-700' : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-md cursor-pointer'"
-                            class="px-5 py-2 text-xs font-bold rounded-xl transition-all">
-                        <i class="fa-solid" :class="(!activeStudent.is_bed_assigned) ? 'fa-lock' : 'fa-key'"></i>
-                        <span x-text="(!activeStudent.is_bed_assigned) ? 'Step 3: Locked (Assign Bed First)' : 'Step 3: Approve & Key Handover'"></span>
-                    </button>
-                </div>
+                            <!-- Step 2 Trigger -->
+                            <button type="button" @click.stop="assignBedOnly(activeStudent, selectedBedId, editRent, editDeposit)" 
+                                    :disabled="!activeStudent.is_kyc_approved || (!selectedBedId && !activeStudent.is_bed_assigned)"
+                                    :class="(!activeStudent.is_kyc_approved) ? 'bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed border border-slate-300 dark:border-slate-700' : (activeStudent.is_bed_assigned ? 'bg-amber-50 dark:bg-amber-900/30 text-amber-800 dark:text-amber-300 border border-amber-200 cursor-pointer' : (selectedBedId ? 'bg-amber-500 hover:bg-amber-600 text-white cursor-pointer shadow-sm' : 'bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed'))"
+                                    class="px-4 py-2 text-xs font-bold rounded-xl transition-all">
+                                <i class="fa-solid" :class="(!activeStudent.is_kyc_approved) ? 'fa-lock' : 'fa-bed'"></i>
+                                <span x-text="(!activeStudent.is_kyc_approved) ? 'Step 2: Locked (KYC First)' : (activeStudent.is_bed_assigned ? ('Step 2: Assigned (Room ' + activeStudent.room_number + ')') : 'Step 2: Assign Room & Bed')"></span>
+                            </button>
+
+                            <!-- Step 3 Trigger -->
+                            <button type="button" @click.stop="approveBooking(activeStudent, selectedBedId)" 
+                                    :disabled="!activeStudent.is_bed_assigned"
+                                    :class="(!activeStudent.is_bed_assigned) ? 'bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed border border-slate-300 dark:border-slate-700' : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-md cursor-pointer'"
+                                    class="px-5 py-2 text-xs font-bold rounded-xl transition-all">
+                                <i class="fa-solid" :class="(!activeStudent.is_bed_assigned) ? 'fa-lock' : 'fa-key'"></i>
+                                <span x-text="(!activeStudent.is_bed_assigned) ? 'Step 3: Locked (Assign Bed First)' : 'Step 3: Approve & Key Handover'"></span>
+                            </button>
+                        </div>
+                    </div>
+                </template>
             </div>
         </div>
     </div>
@@ -530,7 +568,9 @@
             {title: "Status", field: "status", minWidth: 180, formatter: function(cell){
                 var val = cell.getValue();
                 var row = cell.getRow().getData();
-                if (row.is_payment_done || val === "Approved" || val === "APPROVED") {
+                if (row.is_rejected || val === "REJECTED" || val === "Rejected") {
+                    return '<span class="bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300 text-xs font-bold px-2.5 py-1 rounded-full"><i class="fa-solid fa-circle-xmark"></i> Rejected</span>';
+                } else if (row.is_payment_done || val === "Approved" || val === "APPROVED") {
                     return '<span class="bg-emerald-100 text-emerald-700 text-xs font-bold px-2.5 py-1 rounded-full"><i class="fa-solid fa-circle-check"></i> Complete & Active</span>';
                 } else if (row.is_payment_submitted) {
                     return '<span class="bg-purple-100 text-purple-700 text-xs font-bold px-2.5 py-1 rounded-full"><i class="fa-solid fa-receipt"></i> Step 3: Payment Auditing</span>';
@@ -550,9 +590,45 @@
         ]
     });
 
-    document.getElementById("verify-search").addEventListener("keyup", function(){
-        table.setFilter("student_name", "like", this.value);
-    });
+    function applyVerificationFilters() {
+        var searchVal = (document.getElementById("verify-search").value || "").toLowerCase().trim();
+        var statusVal = document.getElementById("verify-status-filter").value;
+
+        table.setFilter(function(data) {
+            if (searchVal) {
+                var hay = ((data.student_name || "") + " " + (data.room_number || "") + " " + (data.phone || "") + " " + (data.id || "")).toLowerCase();
+                if (!hay.includes(searchVal)) return false;
+            }
+            if (statusVal === "REJECTED") {
+                return !!(data.is_rejected || data.status === "REJECTED");
+            } else if (statusVal === "APPROVED") {
+                return !data.is_rejected && !!(data.is_payment_done || data.status === "APPROVED" || data.status === "Approved");
+            } else if (statusVal === "PENDING") {
+                return !data.is_rejected && !(data.is_payment_done || data.status === "APPROVED" || data.status === "Approved");
+            }
+            return true;
+        });
+    }
+
+    document.getElementById("verify-search").addEventListener("input", applyVerificationFilters);
+    document.getElementById("verify-status-filter").addEventListener("change", applyVerificationFilters);
+
+    async function parseVerificationResponse(res) {
+        if (res.status === 419) {
+            throw new Error("Your session expired. Please refresh the page and try again.");
+        }
+        var text = await res.text();
+        var data = null;
+        try {
+            data = text ? JSON.parse(text) : null;
+        } catch (e) {
+            data = null;
+        }
+        if (!res.ok) {
+            throw new Error((data && data.message) ? data.message : ("Request failed with status " + res.status));
+        }
+        return data || {};
+    }
 
     document.getElementById("export-verifications-csv").addEventListener("click", function(){
         table.download("csv", "verification_queue.csv");
@@ -739,35 +815,48 @@
     }
 
     function rejectBooking(student) {
+        var targetId = student ? (student.db_id || student.id) : null;
+        if (!targetId) {
+            toastr.error("Unable to identify this application record. Please refresh and try again.");
+            return;
+        }
+
         Swal.fire({
             title: 'Reject Application?',
-            text: "Please confirm application rejection.",
+            text: 'Rejecting ' + (student.student_name || 'this applicant') + ' will cancel their onboarding and release any assigned bed back to Available.',
+            input: 'textarea',
+            inputLabel: 'Rejection Reason (Optional)',
+            inputPlaceholder: 'e.g., Invalid KYC documents, duplicate entry, or cancelled booking...',
             icon: 'warning',
             showCancelButton: true,
             confirmButtonColor: '#DC2626',
-            confirmButtonText: 'Reject'
+            confirmButtonText: 'Yes, Reject Application',
+            cancelButtonText: 'Cancel'
         }).then((result) => {
             if (result.isConfirmed) {
-                fetch(appUrl("sub-admin/verifications/" + student.id + "/reject"), {
+                fetch(appUrl("sub-admin/verifications/" + encodeURIComponent(targetId) + "/reject"), {
                     method: "POST",
                     headers: {
                         "X-CSRF-TOKEN": "{{ csrf_token() }}",
                         "Content-Type": "application/json",
                         "Accept": "application/json"
-                    }
+                    },
+                    body: JSON.stringify({
+                        rejection_reason: (result.value || '').trim()
+                    })
                 })
-                .then(res => res.json())
+                .then(parseVerificationResponse)
                 .then(data => {
                     if (data.status === "success") {
-                        toastr.success("Application rejected.");
+                        toastr.success(data.message || "Application rejected.");
                         window.dispatchEvent(new CustomEvent('close-verify-modal'));
-                        setTimeout(() => window.location.reload(), 1000);
+                        setTimeout(() => window.location.reload(), 900);
                     } else {
                         toastr.error(data.message || "Failed to reject application.");
                     }
                 })
                 .catch(err => {
-                    toastr.error("Failed to reject application.");
+                    toastr.error(err.message || "Failed to reject application.");
                 });
             }
         });

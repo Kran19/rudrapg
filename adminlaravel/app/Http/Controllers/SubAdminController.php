@@ -8,6 +8,7 @@ use App\Models\Bed;
 use App\Models\Branch;
 use App\Models\Complaint;
 use App\Models\ElectricityReading;
+use App\Models\Notification;
 use App\Models\Payment;
 use App\Models\PaymentProof;
 use App\Models\RegistrationRequest;
@@ -329,13 +330,15 @@ class SubAdminController extends Controller
                     return null;
                 };
 
-                $isKycApproved = $student && ($student->kyc_status === 'APPROVED' || $student->status === 'KYC_APPROVED' || $student->status === 'BED_ALLOCATED' || $student->status === 'APPROVED');
-                $isBedAssigned = $student && !is_null($student->bed_id);
-                $isPaymentSubmitted = ($paymentProof !== null) || ($latestPayment && $latestPayment->status === 'PENDING') || ($student && $student->rent_status === 'UNDER_VERIFICATION');
-                $isPaymentDone = ($latestPayment && ($latestPayment->status === 'VERIFIED' || $latestPayment->status === 'PAID')) || ($student && $student->rent_status === 'PAID');
+                $isRejected = strtoupper((string) ($req->status ?? '')) === 'REJECTED'
+                    || ($student && strtoupper((string) ($student->status ?? '')) === 'REJECTED');
+                $isKycApproved = !$isRejected && $student && ($student->kyc_status === 'APPROVED' || $student->status === 'KYC_APPROVED' || $student->status === 'BED_ALLOCATED' || $student->status === 'APPROVED');
+                $isBedAssigned = !$isRejected && $student && !is_null($student->bed_id);
+                $isPaymentSubmitted = !$isRejected && (($paymentProof !== null) || ($latestPayment && $latestPayment->status === 'PENDING') || ($student && $student->rent_status === 'UNDER_VERIFICATION'));
+                $isPaymentDone = !$isRejected && (($latestPayment && ($latestPayment->status === 'VERIFIED' || $latestPayment->status === 'PAID')) || ($student && $student->rent_status === 'PAID'));
 
                 return [
-                    'id' => $req->app_reference,
+                    'id' => $req->app_reference ?: ('REG-'.str_pad($req->id, 4, '0', STR_PAD_LEFT)),
                     'db_id' => $req->id,
                     'student_id' => $student ? $student->id : null,
                     'student_name' => $student ? $student->full_name : 'Applicant',
@@ -354,11 +357,14 @@ class SubAdminController extends Controller
                     'numeric_rent' => $student && $student->bed ? (float)($student->bed->monthly_rent ?? 0) : 0,
                     'numeric_deposit' => $student && $student->bed ? (float)($student->bed->security_deposit ?? 0) : 0,
                     'date' => $req->created_at ? $req->created_at->format('d M Y') : 'N/A',
-                    'status' => $req->status == 'PENDING' ? 'Pending Verification' : $req->status,
+                    'status' => $isRejected ? 'REJECTED' : ($req->status == 'PENDING' ? 'Pending Verification' : $req->status),
+                    'rejection_reason' => $req->rejection_reason ?? '',
+                    'processed_at' => $req->processed_at ? $req->processed_at->format('d M Y, h:i A') : null,
                     'kyc_status' => $student ? $student->kyc_status : 'PENDING',
                     'rent_status' => $student ? $student->rent_status : 'NOT_APPLICABLE',
                     'deposit_status' => $student ? $student->deposit_status : 'NOT_APPLICABLE',
                     'student_status' => $student ? $student->status : 'PENDING_APPROVAL',
+                    'is_rejected' => $isRejected,
                     'is_kyc_approved' => $isKycApproved,
                     'is_bed_assigned' => $isBedAssigned,
                     'is_payment_submitted' => $isPaymentSubmitted,
@@ -401,9 +407,20 @@ class SubAdminController extends Controller
         ]);
     }
 
+    protected function findRegistrationRequest($id): RegistrationRequest
+    {
+        $rawId = trim((string) $id);
+        return RegistrationRequest::where(function ($q) use ($rawId) {
+            $q->where('app_reference', $rawId);
+            if ($rawId !== '' && ctype_digit($rawId)) {
+                $q->orWhere('id', (int) $rawId);
+            }
+        })->firstOrFail();
+    }
+
     public function approveKycOnly($id)
     {
-        $requestRecord = RegistrationRequest::where('app_reference', $id)->orWhere('id', $id)->firstOrFail();
+        $requestRecord = $this->findRegistrationRequest($id);
         if (!in_array($requestRecord->branch_id, $this->getAuthorizedBranchIds())) {
             return response()->json(['status' => 'error', 'message' => 'Unauthorized action: You do not have permission to manage records for this branch.'], 403);
         }
@@ -431,7 +448,7 @@ class SubAdminController extends Controller
 
     public function assignBedOnly(Request $request, $id)
     {
-        $requestRecord = RegistrationRequest::where('app_reference', $id)->orWhere('id', $id)->firstOrFail();
+        $requestRecord = $this->findRegistrationRequest($id);
         if (!in_array($requestRecord->branch_id, $this->getAuthorizedBranchIds())) {
             return response()->json(['status' => 'error', 'message' => 'Unauthorized action: You do not have permission to manage records for this branch.'], 403);
         }
@@ -518,7 +535,7 @@ class SubAdminController extends Controller
 
     public function updateVerificationAmounts(Request $request, $id)
     {
-        $requestRecord = RegistrationRequest::where('app_reference', $id)->orWhere('id', $id)->firstOrFail();
+        $requestRecord = $this->findRegistrationRequest($id);
         if (!in_array($requestRecord->branch_id, $this->getAuthorizedBranchIds())) {
             return response()->json(['status' => 'error', 'message' => 'Unauthorized action: You do not have permission to manage records for this branch.'], 403);
         }
@@ -587,9 +604,7 @@ class SubAdminController extends Controller
 
     public function approveVerification(Request $request, $id)
     {
-        $requestRecord = RegistrationRequest::where('app_reference', $id)
-            ->orWhere('id', $id)
-            ->firstOrFail();
+        $requestRecord = $this->findRegistrationRequest($id);
 
         if (!in_array($requestRecord->branch_id, $this->getAuthorizedBranchIds())) {
             return response()->json(['status' => 'error', 'message' => 'Unauthorized action: You do not have permission to manage records for this branch.'], 403);
@@ -697,35 +712,120 @@ class SubAdminController extends Controller
         ]);
     }
 
-    public function rejectVerification($id)
+    public function rejectVerification(Request $request, $id)
     {
-        $requestRecord = RegistrationRequest::where('app_reference', $id)->orWhere('id', $id)->firstOrFail();
+        $requestRecord = $this->findRegistrationRequest($id);
         if (!in_array($requestRecord->branch_id, $this->getAuthorizedBranchIds())) {
             return response()->json(['status' => 'error', 'message' => 'Unauthorized action: You do not have permission to manage records for this branch.'], 403);
         }
 
-        DB::transaction(function () use ($requestRecord) {
+        $reason = trim((string) $request->input('rejection_reason', ''));
+        if ($reason === '') {
+            $reason = 'Application rejected by branch manager.';
+        }
+
+        $releasedBedCode = null;
+
+        DB::transaction(function () use ($requestRecord, $reason, &$releasedBedCode) {
             $requestRecord->update([
                 'status' => 'REJECTED',
+                'rejection_reason' => $reason,
                 'processed_by' => Auth::id(),
+                'processed_at' => now(),
             ]);
 
             if ($student = $requestRecord->student) {
-                $student->update(['status' => 'REJECTED']);
+                $bedIdsToRelease = collect();
+                if ($student->bed_id) {
+                    $bedIdsToRelease->push($student->bed_id);
+                }
+
+                $activeAllocations = RoomAllocation::where('student_id', $student->id)
+                    ->where('status', 'ACTIVE')
+                    ->get();
+
+                foreach ($activeAllocations as $alloc) {
+                    if ($alloc->bed_id) {
+                        $bedIdsToRelease->push($alloc->bed_id);
+                    }
+                    $alloc->update([
+                        'status' => 'CANCELLED',
+                        'end_date' => now()->toDateString(),
+                    ]);
+                }
+
+                // Clear student's assignment and mark all onboarding statuses rejected
+                $student->update([
+                    'status' => 'REJECTED',
+                    'kyc_status' => 'REJECTED',
+                    'rent_status' => 'REJECTED',
+                    'deposit_status' => 'REJECTED',
+                    'rent_balance_due' => 0,
+                    'deposit_balance_due' => 0,
+                    'room_id' => null,
+                    'bed_id' => null,
+                ]);
+
+                // Release any beds that are not occupied by another active student
+                foreach ($bedIdsToRelease->unique()->filter() as $bedId) {
+                    $otherOccupantExists = Student::where('bed_id', $bedId)
+                        ->where('id', '!=', $student->id)
+                        ->whereNotIn('status', ['REJECTED', 'EXITED'])
+                        ->exists();
+                    if (!$otherOccupantExists) {
+                        $bed = Bed::find($bedId);
+                        if ($bed) {
+                            $bed->update(['status' => 'AVAILABLE']);
+                            $releasedBedCode = $bed->bed_code;
+                        }
+                    }
+                }
+
+                // Mark any pending payments & proofs for this rejected application as REJECTED
+                $pendingPayments = Payment::with('proof')
+                    ->where('student_id', $student->id)
+                    ->whereIn('status', ['PENDING', 'UNDER_VERIFICATION'])
+                    ->get();
+                foreach ($pendingPayments as $payment) {
+                    $payment->update(['status' => 'REJECTED']);
+                    if ($payment->proof) {
+                        $payment->proof->update([
+                            'status' => 'REJECTED',
+                            'verified_by' => Auth::id(),
+                        ]);
+                    }
+                }
+
+                // Notify student in mobile app if linked to a user account
+                if ($student->user_id) {
+                    Notification::create([
+                        'user_id' => $student->user_id,
+                        'title' => 'Registration Application Rejected',
+                        'body' => 'Your registration ('.($requestRecord->app_reference ?: '#'.$requestRecord->id).') was rejected. Reason: '.$reason,
+                        'type' => 'REGISTRATION',
+                        'read_at' => null,
+                    ]);
+                }
             }
         });
 
+        $releasedBedLabel = $releasedBedCode
+            ? (stripos($releasedBedCode, 'bed') === 0 ? $releasedBedCode : 'Bed '.$releasedBedCode)
+            : null;
+
         AuditLog::create([
             'user_id' => Auth::id(),
-            'action' => 'Rejected Registration Request: '.$id,
+            'action' => 'Rejected Registration Request: '.($requestRecord->app_reference ?: $id).($releasedBedLabel ? ' (Released '.$releasedBedLabel.')' : '').' — Reason: '.$reason,
             'module' => 'VERIFICATION',
             'record_id' => $requestRecord->id,
-            'ip_address' => request()->ip(),
+            'ip_address' => $request->ip(),
         ]);
 
         return response()->json([
             'status' => 'success',
-            'message' => 'Application rejected successfully.',
+            'message' => $releasedBedLabel
+                ? 'Application rejected and '.$releasedBedLabel.' has been released back to Available.'
+                : 'Application rejected successfully.',
         ]);
     }
 

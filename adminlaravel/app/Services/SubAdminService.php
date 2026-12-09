@@ -101,7 +101,44 @@ class SubAdminService
             $this->assertBranchAuthorized($subAdmin, (int) $req->branch_id);
             $student = $req->student;
 
-            $student->update(['status' => 'REJECTED']);
+            $bedIdsToRelease = collect();
+            if ($student->bed_id) {
+                $bedIdsToRelease->push($student->bed_id);
+            }
+
+            $activeAllocations = RoomAllocation::where('student_id', $student->id)
+                ->where('status', 'ACTIVE')
+                ->get();
+            foreach ($activeAllocations as $alloc) {
+                if ($alloc->bed_id) {
+                    $bedIdsToRelease->push($alloc->bed_id);
+                }
+                $alloc->update([
+                    'status' => 'CANCELLED',
+                    'end_date' => now()->toDateString(),
+                ]);
+            }
+
+            $student->update([
+                'status' => 'REJECTED',
+                'kyc_status' => 'REJECTED',
+                'rent_status' => 'REJECTED',
+                'deposit_status' => 'REJECTED',
+                'rent_balance_due' => 0,
+                'deposit_balance_due' => 0,
+                'room_id' => null,
+                'bed_id' => null,
+            ]);
+
+            foreach ($bedIdsToRelease->unique()->filter() as $bedId) {
+                $otherOccupantExists = Student::where('bed_id', $bedId)
+                    ->where('id', '!=', $student->id)
+                    ->whereNotIn('status', ['REJECTED', 'EXITED'])
+                    ->exists();
+                if (!$otherOccupantExists) {
+                    Bed::where('id', $bedId)->update(['status' => 'AVAILABLE']);
+                }
+            }
 
             $req->update([
                 'status' => 'REJECTED',
