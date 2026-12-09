@@ -3,6 +3,33 @@
 @section('title', 'Active Sessions & Device Control - Rudra Group PG')
 @section('page_title', 'Active Sessions & Device Control')
 
+@section('styles')
+<style>
+    #users-sessions-table .tabulator-cell,
+    #live-sessions-table .tabulator-cell {
+        padding: 11px 12px !important;
+        white-space: normal !important;
+        overflow: hidden !important;
+        text-overflow: clip !important;
+        word-break: break-word;
+        line-height: 1.35;
+    }
+    #users-sessions-table .tabulator-header .tabulator-col,
+    #live-sessions-table .tabulator-header .tabulator-col {
+        padding: 10px 12px !important;
+    }
+    #users-sessions-table .tabulator-tableholder,
+    #live-sessions-table .tabulator-tableholder {
+        overflow-x: auto !important;
+        -webkit-overflow-scrolling: touch;
+    }
+    #users-sessions-table .tabulator-tableholder::-webkit-scrollbar,
+    #live-sessions-table .tabulator-tableholder::-webkit-scrollbar {
+        height: 10px;
+    }
+</style>
+@endsection
+
 @section('content')
 <div class="space-y-6">
     <!-- Top Banner & Global Controls -->
@@ -107,7 +134,7 @@
     </div>
 
     <!-- Section 1: All Users & Number of Logged-In Devices -->
-    <div class="bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xs overflow-x-auto">
+    <div class="bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xs">
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-4">
             <div>
                 <h4 class="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
@@ -186,7 +213,7 @@
     </div>
 
     <!-- Section 2: All Individual Active Sessions -->
-    <div id="live-sessions-section" class="bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xs overflow-x-auto">
+    <div id="live-sessions-section" class="bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xs">
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-4">
             <div>
                 <h4 class="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
@@ -285,13 +312,13 @@
     function roleBadgeHtml(role) {
         var r = normalizeRole(role);
         if (r === "SUPER_ADMIN") {
-            return '<span class="bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300 text-[11px] font-bold px-2.5 py-1 rounded-full">Super Admin</span>';
+            return '<span class="bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300 text-[11px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap inline-block">Super Admin</span>';
         } else if (r === "SUB_ADMIN") {
-            return '<span class="bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300 text-[11px] font-bold px-2.5 py-1 rounded-full">Sub Admin</span>';
+            return '<span class="bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300 text-[11px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap inline-block">Sub Admin</span>';
         } else if (r === "STUDENT") {
-            return '<span class="bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300 text-[11px] font-bold px-2.5 py-1 rounded-full">Resident</span>';
+            return '<span class="bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300 text-[11px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap inline-block">Resident</span>';
         }
-        return '<span class="bg-slate-100 text-slate-700 text-[11px] font-bold px-2.5 py-1 rounded-full">' + escHtml(role || 'Unknown') + '</span>';
+        return '<span class="bg-slate-100 text-slate-700 text-[11px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap inline-block">' + escHtml(role || 'Unknown') + '</span>';
     }
 
     function deviceCountBadgeHtml(count, webCount, mobileCount) {
@@ -302,7 +329,7 @@
                 ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300'
                 : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400');
         var label = n === 1 ? '1 Device' : (n + ' Devices');
-        var html = '<span class="' + cls + ' text-xs font-extrabold px-2.5 py-1 rounded-full inline-flex items-center gap-1.5"><i class="fa-solid fa-laptop"></i> ' + escHtml(label) + '</span>';
+        var html = '<span class="' + cls + ' text-[11px] font-extrabold px-2 py-0.5 rounded-full inline-flex items-center gap-1 whitespace-nowrap"><i class="fa-solid fa-laptop"></i> ' + escHtml(label) + '</span>';
         if (n > 0 && (webCount !== undefined || mobileCount !== undefined)) {
             var parts = [];
             if (Number(webCount || 0) > 0) parts.push(Number(webCount) + ' Web');
@@ -314,6 +341,18 @@
         return html;
     }
 
+    function formatCompactDateTime(val) {
+        if (!val || val === "Offline") {
+            return '<span class="text-xs text-slate-400 italic">Offline</span>';
+        }
+        var parts = String(val).split(',');
+        if (parts.length >= 2) {
+            return '<div class="text-xs font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap">' + escHtml(parts[0].trim()) + '</div>'
+                + '<div class="text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap">' + escHtml(parts.slice(1).join(',').trim()) + '</div>';
+        }
+        return '<span class="text-xs font-medium text-slate-700 dark:text-slate-300">' + escHtml(val) + '</span>';
+    }
+
     var usersTable = new Tabulator("#users-sessions-table", {
         data: allUsersData,
         layout: "fitColumns",
@@ -323,44 +362,40 @@
         paginationCounter: "rows",
         placeholder: "No users found",
         columns: [
-            {title: "User", field: "name", minWidth: 210, formatter: function(cell){
+            {title: "User", field: "name", minWidth: 165, widthGrow: 2.2, formatter: function(cell){
                 var row = cell.getRow().getData();
                 var contact = row.email && row.email !== "N/A" ? row.email : (row.phone || "N/A");
                 var extra = row.is_deleted
                     ? ' <span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">Archived</span>'
                     : (row.status !== "ACTIVE" ? ' <span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold">' + escHtml(row.status) + '</span>' : '');
-                return '<div><div class="font-bold text-slate-900 dark:text-slate-100">' + escHtml(row.name) + extra + '</div>'
-                    + '<div class="text-[11px] text-slate-500 dark:text-slate-400">' + escHtml(contact) + (row.phone && row.phone !== "N/A" && row.email !== "N/A" ? ' • ' + escHtml(row.phone) : '') + '</div></div>';
+                return '<div class="min-w-0"><div class="font-bold text-slate-900 dark:text-slate-100 break-words">' + escHtml(row.name) + extra + '</div>'
+                    + '<div class="text-[11px] text-slate-500 dark:text-slate-400 break-all">' + escHtml(contact) + (row.phone && row.phone !== "N/A" && row.email !== "N/A" ? ' • ' + escHtml(row.phone) : '') + '</div></div>';
             }},
-            {title: "Role", field: "role", minWidth: 120, formatter: function(cell){
+            {title: "Role", field: "role", minWidth: 106, widthGrow: 0.9, formatter: function(cell){
                 return roleBadgeHtml(cell.getValue());
             }},
-            {title: "Branch", field: "branch_name", minWidth: 140, formatter: function(cell){
+            {title: "Branch", field: "branch_name", minWidth: 95, widthGrow: 1, formatter: function(cell){
                 return '<span class="text-xs font-medium text-slate-700 dark:text-slate-300">' + escHtml(cell.getValue() || 'N/A') + '</span>';
             }},
-            {title: "Devices Logged In", field: "device_count", minWidth: 150, sorter: "number", formatter: function(cell){
+            {title: "Devices", field: "device_count", minWidth: 116, widthGrow: 1, sorter: "number", formatter: function(cell){
                 var row = cell.getRow().getData();
                 return deviceCountBadgeHtml(row.device_count, row.web_count, row.mobile_count);
             }},
-            {title: "Remember Me", field: "has_remember_token", minWidth: 115, formatter: function(cell){
+            {title: "Remember", field: "has_remember_token", minWidth: 82, widthGrow: 0.7, formatter: function(cell){
                 return cell.getValue()
-                    ? '<span class="bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300 text-[11px] font-bold px-2 py-0.5 rounded-full">Active</span>'
+                    ? '<span class="bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300 text-[11px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap">Active</span>'
                     : '<span class="text-slate-400 text-xs">No</span>';
             }},
-            {title: "Last Active", field: "last_active", minWidth: 165, formatter: function(cell){
-                var val = cell.getValue();
-                if (!val || val === "Offline") {
-                    return '<span class="text-xs text-slate-400 italic">Offline</span>';
-                }
-                return '<span class="text-xs font-medium text-slate-700 dark:text-slate-300">' + escHtml(val) + '</span>';
+            {title: "Last Active", field: "last_active", minWidth: 108, widthGrow: 1, formatter: function(cell){
+                return formatCompactDateTime(cell.getValue());
             }},
-            {title: "Actions", field: "user_id", minWidth: 210, hozAlign: "left", headerSort: false, formatter: function(cell){
+            {title: "Actions", field: "user_id", minWidth: 172, widthGrow: 1.5, hozAlign: "left", headerSort: false, formatter: function(cell){
                 var row = cell.getRow().getData();
                 var canLogout = Number(row.device_count || 0) > 0 || !!row.has_remember_token;
-                var viewBtn = '<button type="button" class="view-user-sessions-btn bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-100 text-xs font-semibold px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer"><i class="fa-solid fa-eye mr-1"></i>Sessions</button>';
+                var viewBtn = '<button type="button" class="view-user-sessions-btn bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-100 text-[11px] font-semibold px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer whitespace-nowrap"><i class="fa-solid fa-eye mr-1"></i>Sessions</button>';
                 var logoutBtn = canLogout
-                    ? '<button type="button" class="logout-user-all-btn bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer"><i class="fa-solid fa-right-from-bracket mr-1"></i>Log Out All</button>'
-                    : '<span class="text-[11px] text-slate-400 italic px-2">No active sessions</span>';
+                    ? '<button type="button" class="logout-user-all-btn bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-semibold px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer whitespace-nowrap"><i class="fa-solid fa-right-from-bracket mr-1"></i>Log Out All</button>'
+                    : '<span class="text-[11px] text-slate-400 italic px-1">Offline</span>';
                 return '<div class="flex items-center gap-1.5 flex-wrap">' + viewBtn + logoutBtn + '</div>';
             }, cellClick: function(e, cell){
                 var row = cell.getRow().getData();
@@ -382,48 +417,48 @@
         paginationCounter: "rows",
         placeholder: "No Active Open Sessions Found",
         columns: [
-            {title: "Session / Token", field: "display_id", minWidth: 160, formatter: function(cell){
+            {title: "Session", field: "display_id", minWidth: 112, widthGrow: 1, formatter: function(cell){
                 var row = cell.getRow().getData();
                 var currentTag = row.is_current
-                    ? '<div class="mt-1"><span class="bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300 text-[10px] font-bold px-2 py-0.5 rounded-full"><i class="fa-solid fa-circle-check mr-0.5"></i> Current Device</span></div>'
+                    ? '<div class="mt-1"><span class="bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300 text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap"><i class="fa-solid fa-circle-check mr-0.5"></i> Current</span></div>'
                     : '';
-                return '<code class="bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 px-2 py-0.5 rounded text-xs font-mono border border-slate-200 dark:border-slate-700">' + escHtml(cell.getValue()) + '</code>' + currentTag;
+                return '<code class="bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 px-1.5 py-0.5 rounded text-[11px] font-mono border border-slate-200 dark:border-slate-700 whitespace-nowrap">' + escHtml(cell.getValue()) + '</code>' + currentTag;
             }},
-            {title: "User", field: "user_name", minWidth: 200, formatter: function(cell){
+            {title: "User", field: "user_name", minWidth: 150, widthGrow: 1.8, formatter: function(cell){
                 var row = cell.getRow().getData();
-                return '<div><div class="font-bold text-slate-900 dark:text-slate-100">' + escHtml(row.user_name) + '</div>'
-                    + '<div class="text-[11px] text-slate-500 dark:text-slate-400">' + escHtml(row.user_contact) + ' • ' + escHtml(row.branch_name || 'N/A') + '</div></div>';
+                return '<div class="min-w-0"><div class="font-bold text-slate-900 dark:text-slate-100 break-words">' + escHtml(row.user_name) + '</div>'
+                    + '<div class="text-[11px] text-slate-500 dark:text-slate-400 break-all">' + escHtml(row.user_contact) + ' • ' + escHtml(row.branch_name || 'N/A') + '</div></div>';
             }},
-            {title: "Role", field: "user_role", minWidth: 115, formatter: function(cell){
+            {title: "Role", field: "user_role", minWidth: 104, widthGrow: 0.8, formatter: function(cell){
                 return roleBadgeHtml(cell.getValue());
             }},
-            {title: "User Devices", field: "user_device_count", minWidth: 120, sorter: "number", formatter: function(cell){
+            {title: "Devices", field: "user_device_count", minWidth: 108, widthGrow: 0.8, sorter: "number", formatter: function(cell){
                 return deviceCountBadgeHtml(cell.getValue());
             }},
-            {title: "Channel / Device", field: "channel_label", minWidth: 175, formatter: function(cell){
+            {title: "Channel / Device", field: "channel_label", minWidth: 140, widthGrow: 1.5, formatter: function(cell){
                 var row = cell.getRow().getData();
                 var icon = row.session_type === "web"
                     ? '<i class="fa-solid fa-globe text-indigo-500 mr-1"></i>'
                     : '<i class="fa-solid fa-mobile-screen-button text-amber-500 mr-1"></i>';
-                return '<div><div class="text-xs font-bold text-slate-800 dark:text-slate-200">' + icon + escHtml(row.channel_label) + '</div>'
-                    + '<div class="text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-[190px]">' + escHtml(row.device_detail) + '</div></div>';
+                return '<div class="min-w-0"><div class="text-xs font-bold text-slate-800 dark:text-slate-200 whitespace-nowrap">' + icon + escHtml(row.channel_label) + '</div>'
+                    + '<div class="text-[11px] text-slate-500 dark:text-slate-400 break-words">' + escHtml(row.device_detail) + '</div></div>';
             }},
-            {title: "Last Activity", field: "last_active", minWidth: 165, formatter: function(cell){
+            {title: "Last Activity", field: "last_active", minWidth: 114, widthGrow: 1.1, formatter: function(cell){
                 var row = cell.getRow().getData();
                 var subLine = row.session_type === "api"
                     ? ('Created: ' + (row.created_at || 'N/A'))
                     : (row.created_at && row.created_at !== 'Active Web Session'
-                        ? ('Logged in: ' + row.created_at)
-                        : 'Web Idle Timeout: {{ $summary['session_lifetime_minutes'] }}m');
-                return '<div><div class="text-xs font-semibold text-slate-800 dark:text-slate-200">' + escHtml(row.last_active) + '</div>'
-                    + '<div class="text-[10px] text-slate-400">' + escHtml(subLine) + '</div></div>';
+                        ? ('In: ' + row.created_at)
+                        : 'Timeout: {{ $summary['session_lifetime_minutes'] }}m');
+                return '<div>' + formatCompactDateTime(row.last_active)
+                    + '<div class="text-[10px] text-slate-400 mt-0.5">' + escHtml(subLine) + '</div></div>';
             }},
-            {title: "Actions", field: "row_id", minWidth: 215, headerSort: false, formatter: function(cell){
+            {title: "Actions", field: "row_id", minWidth: 170, widthGrow: 1.5, headerSort: false, formatter: function(cell){
                 var row = cell.getRow().getData();
                 var killBtn = row.is_current
-                    ? '<span class="bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-[11px] font-bold px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700"><i class="fa-solid fa-shield mr-1"></i>Current Tab</span>'
-                    : '<button type="button" class="kill-single-session-btn bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer"><i class="fa-solid fa-skull-crossbones mr-1"></i>Kill Session</button>';
-                var logoutUserBtn = '<button type="button" class="logout-this-user-btn bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer"><i class="fa-solid fa-right-from-bracket mr-1"></i>Log Out All</button>';
+                    ? '<span class="bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-[11px] font-bold px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 whitespace-nowrap"><i class="fa-solid fa-shield mr-1"></i>Current Tab</span>'
+                    : '<button type="button" class="kill-single-session-btn bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer whitespace-nowrap"><i class="fa-solid fa-skull-crossbones mr-1"></i>Kill</button>';
+                var logoutUserBtn = '<button type="button" class="logout-this-user-btn bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer whitespace-nowrap"><i class="fa-solid fa-right-from-bracket mr-1"></i>Log Out All</button>';
                 return '<div class="flex items-center gap-1.5 flex-wrap">' + killBtn + logoutUserBtn + '</div>';
             }, cellClick: function(e, cell){
                 var row = cell.getRow().getData();
@@ -517,10 +552,35 @@
         }
 
         if (!usersTableReady) return;
-        var prevPage = preservePage ? (usersTable.getPage() || 1) : 1;
-        usersTable.setData(filtered).then(function() {
-            var maxPage = usersTable.getPageMax() || 1;
-            usersTable.setPage(Math.min(prevPage, maxPage));
+        setTableDataPreservingScroll(usersTable, "#users-sessions-table", filtered, preservePage);
+    }
+
+    function setTableDataPreservingScroll(tableInstance, tableSelector, rows, preservePage) {
+        var holder = document.querySelector ? document.querySelector(tableSelector + " .tabulator-tableholder") : null;
+        var savedLeft = (preservePage && holder) ? holder.scrollLeft : 0;
+        var savedTop = (preservePage && holder) ? holder.scrollTop : 0;
+        var prevPage = preservePage ? (tableInstance.getPage() || 1) : 1;
+
+        tableInstance.setData(rows).then(function() {
+            var maxPage = tableInstance.getPageMax() || 1;
+            var targetPage = Math.min(prevPage, maxPage);
+            var pagePromise = (tableInstance.getPage() !== targetPage) ? Promise.resolve(tableInstance.setPage(targetPage)) : Promise.resolve();
+            return pagePromise.then(function() {
+                if (preservePage && (savedLeft > 0 || savedTop > 0)) {
+                    var restore = function() {
+                        var h = document.querySelector ? document.querySelector(tableSelector + " .tabulator-tableholder") : null;
+                        if (h) {
+                            h.scrollLeft = savedLeft;
+                            h.scrollTop = savedTop;
+                        }
+                    };
+                    if (typeof requestAnimationFrame === "function") {
+                        requestAnimationFrame(restore);
+                    } else {
+                        restore();
+                    }
+                }
+            });
         });
     }
 
@@ -568,11 +628,7 @@
         }
 
         if (!sessionsTableReady) return;
-        var prevPage = preservePage ? (sessionsTable.getPage() || 1) : 1;
-        sessionsTable.setData(filtered).then(function() {
-            var maxPage = sessionsTable.getPageMax() || 1;
-            sessionsTable.setPage(Math.min(prevPage, maxPage));
-        });
+        setTableDataPreservingScroll(sessionsTable, "#live-sessions-table", filtered, preservePage);
     }
 
     function filterSessionsByUser(userId, userName) {

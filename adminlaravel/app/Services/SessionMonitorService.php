@@ -161,7 +161,7 @@ class SessionMonitorService
                             'ip_address' => $ip,
                             'device_detail' => $this->formatWebDeviceDetail($ua, $ip),
                             'logged_in_ts' => $loggedInTs,
-                            'last_activity_ts' => $isCurrent ? max($mtime, time()) : $mtime,
+                            'last_activity_ts' => $mtime,
                             'is_current' => $isCurrent,
                         ];
                     } else {
@@ -206,7 +206,7 @@ class SessionMonitorService
                             'ip_address' => $ip,
                             'device_detail' => $this->formatWebDeviceDetail($ua, $ip),
                             'logged_in_ts' => $loggedInTs,
-                            'last_activity_ts' => $isCurrent ? max($lastAct, time()) : $lastAct,
+                            'last_activity_ts' => $lastAct,
                             'is_current' => $isCurrent,
                         ];
                     } else {
@@ -485,12 +485,12 @@ class SessionMonitorService
         unset($summary['server_time_ist']);
 
         $users = array_map(function ($u) {
-            unset($u['has_current_session']);
+            unset($u['has_current_session'], $u['last_active_ts']);
             return $u;
         }, $payload['users'] ?? []);
 
         $sessions = array_map(function ($s) {
-            unset($s['is_current']);
+            unset($s['is_current'], $s['last_active_ts']);
             return $s;
         }, $payload['sessions'] ?? []);
 
