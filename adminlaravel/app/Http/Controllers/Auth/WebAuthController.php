@@ -101,11 +101,11 @@ class WebAuthController extends Controller
     {
         $validated = $request->validate([
             'current_password' => ['required', 'string'],
-            'password' => ['required', 'string', 'min:6', 'confirmed'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
         ], [
             'current_password.required' => 'Please enter your current password.',
             'password.required' => 'Please enter a new password.',
-            'password.min' => 'The new password must be at least 6 characters.',
+            'password.min' => 'The new password must be at least 8 characters.',
             'password.confirmed' => 'New password confirmation does not match.',
         ]);
 

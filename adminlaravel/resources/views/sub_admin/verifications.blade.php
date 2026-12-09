@@ -631,7 +631,7 @@
     }
 
     document.getElementById("export-verifications-csv").addEventListener("click", function(){
-        table.download("csv", "verification_queue.csv");
+        safeCsvDownload(table, "verification_queue.csv");
     });
 
     function approveKycOnly(student) {

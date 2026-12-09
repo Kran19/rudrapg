@@ -330,7 +330,7 @@
     });
 
     document.getElementById("export-elec-csv").addEventListener("click", function(){
-        table.download("csv", "electricity_meter_audit.csv");
+        safeCsvDownload(table, "electricity_meter_audit.csv");
     });
 
     function approveReading(id) {

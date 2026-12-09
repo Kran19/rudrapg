@@ -3,8 +3,7 @@
     
     # If the requested file is an asset in build/ (CSS/JS/Images) or downloads
     RewriteCond %{REQUEST_URI} build/ [OR]
-    RewriteCond %{REQUEST_URI} downloads/ [OR]
-    RewriteCond %{REQUEST_URI} storage/
+    RewriteCond %{REQUEST_URI} downloads/
     RewriteRule ^(.*)$ adminlaravel/public/$1 [L]
     
     # Otherwise route everything to the custom root index.php

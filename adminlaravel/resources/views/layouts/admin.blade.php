@@ -26,6 +26,41 @@
                 .replace(/"/g, '&quot;')
                 .replace(/'/g, '&#39;');
         };
+        window.safeCsvCell = function (val) {
+            if (val === null || val === undefined) return '';
+            var str = Array.isArray(val) ? val.join('; ') : String(val);
+            if (/^[\s]*[=+\-@\t\r]/.test(str)) {
+                str = "'" + str;
+            }
+            if (/[",\r\n]/.test(str)) {
+                str = '"' + str.replace(/"/g, '""') + '"';
+            }
+            return str;
+        };
+        window.safeCsvDownload = function (tableInstance, filename) {
+            var cols = tableInstance.getColumns().filter(function (c) {
+                var def = c.getDefinition();
+                return def && def.field && def.title && def.title !== 'Actions' && def.title !== 'Action' && def.title !== 'Audit Action' && def.download !== false;
+            });
+            var rows = tableInstance.getData('active') || [];
+            var lines = [];
+            lines.push(cols.map(function (c) { return window.safeCsvCell(c.getDefinition().title); }).join(','));
+            rows.forEach(function (row) {
+                lines.push(cols.map(function (c) {
+                    var field = c.getDefinition().field;
+                    return window.safeCsvCell(row ? row[field] : '');
+                }).join(','));
+            });
+            var blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+            var url = URL.createObjectURL(blob);
+            var a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+        };
     </script>
     
     <!-- Official Rudra Group PG Favicon & App Icons -->
@@ -74,16 +109,16 @@
     <!-- FontAwesome 6 Pro/Free -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
     
-    <!-- Alpine.js v3 -->
-    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <!-- Alpine.js v3 (Pinned) -->
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.9/dist/cdn.min.js"></script>
 
-    <!-- SweetAlert2 v11 -->
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <!-- SweetAlert2 v11 (Pinned) -->
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.14.5/dist/sweetalert2.all.min.js"></script>
 
-    <!-- Toastr Notifications -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.css"/>
+    <!-- Toastr Notifications (Pinned) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/2.1.4/toastr.min.css"/>
     <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/2.1.4/toastr.min.js"></script>
     
     <!-- Tabulator.js Core & Tailwind Compatible Styling -->
     <link href="https://unpkg.com/tabulator-tables@5.5.2/dist/css/tabulator_simple.min.css" rel="stylesheet">
@@ -96,8 +131,8 @@
         };
     </script>
 
-    <!-- Chart.js -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Chart.js (Pinned) -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
 
     <style>
         body {

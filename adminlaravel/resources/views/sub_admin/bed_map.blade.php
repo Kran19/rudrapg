@@ -346,7 +346,7 @@
                                     <span class="text-xs font-bold truncate block" x-text="selectedBed.student_phone || 'N/A'"></span>
                                 </div>
                             </a>
-                            <a :href="'https://wa.me/' + (selectedBed.student_phone ? selectedBed.student_phone.replace(/[^0-9]/g, '') : '')" target="_blank" class="p-3 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 rounded-xl border border-emerald-200 dark:border-emerald-800 flex items-center gap-2.5 text-emerald-800 dark:text-emerald-300 transition-colors">
+                            <a :href="'https://wa.me/' + (selectedBed.student_phone ? selectedBed.student_phone.replace(/[^0-9]/g, '') : '')" target="_blank" rel="noopener noreferrer" class="p-3 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 rounded-xl border border-emerald-200 dark:border-emerald-800 flex items-center gap-2.5 text-emerald-800 dark:text-emerald-300 transition-colors">
                                 <i class="fa-brands fa-whatsapp text-emerald-600 text-base"></i>
                                 <div class="min-w-0">
                                     <span class="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 block">WhatsApp</span>

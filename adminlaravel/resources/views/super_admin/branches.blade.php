@@ -216,7 +216,7 @@
             
             <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">Students must scan this QR standee with the Rudra PG Mobile App to start onboarding.</p>
             <div class="flex gap-2">
-                <button @click="window.open('https://api.qrserver.com/v1/create-qr-code/?size=400x400&data=' + encodeURIComponent(qrBranchCode), '_blank')"
+                <button @click="window.open('https://api.qrserver.com/v1/create-qr-code/?size=400x400&data=' + encodeURIComponent(qrBranchCode), '_blank', 'noopener,noreferrer')"
                         class="flex-1 bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold py-2.5 rounded-xl shadow-sm flex items-center justify-center gap-1.5">
                     <i class="fa-solid fa-download"></i> Download PNG
                 </button>
@@ -294,7 +294,7 @@
     });
 
     document.getElementById("export-csv").addEventListener("click", function(){
-        table.download("csv", "branches.csv");
+        safeCsvDownload(table, "branches.csv");
     });
 
     document.getElementById("create-branch-form").addEventListener("submit", function(e){

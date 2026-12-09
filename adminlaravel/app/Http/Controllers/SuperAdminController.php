@@ -471,7 +471,7 @@ class SuperAdminController extends Controller
                 'name' => ['required', 'string', 'max:255'],
                 'email' => ['required', 'string', 'email', 'max:255'],
                 'phone' => ['required', 'string', 'digits:10'],
-                'password' => ['required', 'string', 'min:6'],
+                'password' => ['required', 'string', 'min:8'],
                 'branches' => ['required', 'array', 'min:1'],
                 'branches.*' => ['exists:branches,id'],
             ], [
@@ -590,7 +590,7 @@ class SuperAdminController extends Controller
                 'name' => ['required', 'string', 'max:255'],
                 'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email,'.$id],
                 'phone' => ['required', 'string', 'digits:10', 'unique:users,phone,'.$id],
-                'password' => ['nullable', 'string', 'min:6'],
+                'password' => ['nullable', 'string', 'min:8'],
                 'branches' => ['required', 'array', 'min:1'],
                 'branches.*' => ['exists:branches,id'],
             ], [
@@ -1022,8 +1022,8 @@ class SuperAdminController extends Controller
             'emergency_contact' => ['nullable', 'string', 'max:30'],
             'current_address' => ['nullable', 'string'],
             'initial_meter_reading' => ['nullable', 'numeric', 'min:0'],
-            'kyc_status' => ['required', 'string'],
-            'rent_status' => ['required', 'string'],
+            'kyc_status' => ['required', 'string', 'in:PENDING,APPROVED,VERIFIED,REJECTED'],
+            'rent_status' => ['required', 'string', 'in:PENDING,DUE,PAID,PARTIALLY_PAID,UNDER_VERIFICATION,OVERDUE,NOT_APPLICABLE,REJECTED'],
             'rent_balance_due' => ['nullable', 'numeric', 'min:0'],
             'deposit_balance_due' => ['nullable', 'numeric', 'min:0'],
             'monthly_rent' => ['nullable', 'numeric', 'min:0'],

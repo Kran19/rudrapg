@@ -227,7 +227,7 @@
     });
 
     document.getElementById("export-tickets-csv").addEventListener("click", function(){
-        table.download("csv", "maintenance_tickets.csv");
+        safeCsvDownload(table, "maintenance_tickets.csv");
     });
 
     document.getElementById("broadcast-notice-form").addEventListener("submit", function(e){

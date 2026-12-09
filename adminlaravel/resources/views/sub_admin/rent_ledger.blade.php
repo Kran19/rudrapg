@@ -173,7 +173,7 @@
                 <i class="fa-solid fa-receipt text-blue-400"></i> <span x-text="lightboxTitle"></span>
             </h3>
             <div class="flex items-center gap-2">
-                <a :href="lightboxSrc" target="_blank" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shadow-sm">
+                <a :href="lightboxSrc" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shadow-sm">
                     <i class="fa-solid fa-arrow-up-right-from-square"></i> Open Original
                 </a>
                 <button @click="lightboxOpen = false" class="px-3.5 py-1.5 bg-slate-800 hover:bg-slate-700 rounded-xl text-xs font-bold transition-all border border-slate-700 text-white">
@@ -477,7 +477,7 @@
     });
 
     document.getElementById("export-rent-csv").addEventListener("click", function(){
-        table.download("csv", "rent_ledger.csv");
+        safeCsvDownload(table, "rent_ledger.csv");
     });
 </script>
 @endsection

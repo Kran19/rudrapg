@@ -205,7 +205,7 @@
                 </h4>
                 <div class="flex items-center gap-2">
                     <template x-if="proofData.image">
-                        <a :href="proofData.image" target="_blank" class="px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 shadow-sm">
+                        <a :href="proofData.image" target="_blank" rel="noopener noreferrer" class="px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 shadow-sm">
                             <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i> Open Original
                         </a>
                     </template>
@@ -219,7 +219,7 @@
                 <!-- Screenshot Box -->
                 <div class="bg-slate-100 dark:bg-slate-900 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 h-64 flex items-center justify-center relative">
                     <template x-if="proofData.image">
-                        <img :src="proofData.image" class="w-full h-full object-contain cursor-zoom-in" @click="window.open(proofData.image, '_blank')" title="Click to view full image in a new tab">
+                        <img :src="proofData.image" class="w-full h-full object-contain cursor-zoom-in" @click="window.open(proofData.image, '_blank', 'noopener,noreferrer')" title="Click to view full image in a new tab">
                     </template>
                     <template x-if="!proofData.image">
                         <div class="text-slate-400 dark:text-slate-500 text-xs flex flex-col items-center gap-2">
@@ -402,7 +402,7 @@
     });
 
     document.getElementById("export-finance-csv").addEventListener("click", function(){
-        table.download("csv", "financial_ledger.csv");
+        safeCsvDownload(table, "financial_ledger.csv");
     });
 
     document.getElementById("edit-tx-form").addEventListener("submit", function(e){

@@ -51,7 +51,7 @@ class SuperAdminApiController extends Controller
             'name' => 'required|string|max:255',
             'email' => 'required|email|unique:users,email',
             'phone' => 'required|string|max:20|unique:users,phone',
-            'password' => 'required|string|min:6',
+            'password' => 'required|string|min:8',
             'branch_ids' => 'nullable|array',
             'branch_ids.*' => 'exists:branches,id',
         ]);
@@ -97,7 +97,7 @@ class SuperAdminApiController extends Controller
 
     public function resetSubAdminPassword(Request $request, int $id): JsonResponse
     {
-        $validated = $request->validate(['password' => 'required|string|min:6']);
+        $validated = $request->validate(['password' => 'required|string|min:8']);
         $user = $this->superAdminService->resetSubAdminPassword($id, $validated['password']);
 
         return response()->json([

@@ -228,7 +228,7 @@
     });
 
     document.getElementById("export-subadmins-csv").addEventListener("click", function(){
-        table.download("csv", "sub_admins_directory.csv");
+        safeCsvDownload(table, "sub_admins_directory.csv");
     });
 
     document.getElementById("create-subadmin-form").addEventListener("submit", function(e){

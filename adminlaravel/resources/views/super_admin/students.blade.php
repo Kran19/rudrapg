@@ -502,7 +502,7 @@
     });
 
     document.getElementById("export-students-csv").addEventListener("click", function(){
-        table.download("csv", "students_directory.csv");
+        safeCsvDownload(table, "students_directory.csv");
     });
 
     document.getElementById("edit-student-form").addEventListener("submit", function(e){

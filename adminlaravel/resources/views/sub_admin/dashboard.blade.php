@@ -169,7 +169,7 @@
                  class="w-32 h-32 object-contain rounded-lg" 
                  alt="Branch Reception QR">
         </div>
-        <button onclick="window.open('https://api.qrserver.com/v1/create-qr-code/?size=400x400&data={{ urlencode($branchInfo['code']) }}', '_blank')" class="text-xs font-semibold text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 flex items-center justify-center gap-1.5 transition-colors w-full border border-blue-200 dark:border-blue-900 rounded-lg py-2 bg-blue-50 dark:bg-blue-900/30">
+        <button onclick="window.open('https://api.qrserver.com/v1/create-qr-code/?size=400x400&data={{ urlencode($branchInfo['code']) }}', '_blank', 'noopener,noreferrer')" class="text-xs font-semibold text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 flex items-center justify-center gap-1.5 transition-colors w-full border border-blue-200 dark:border-blue-900 rounded-lg py-2 bg-blue-50 dark:bg-blue-900/30">
             <i class="fa-solid fa-download"></i> Download QR
         </button>
     </div>

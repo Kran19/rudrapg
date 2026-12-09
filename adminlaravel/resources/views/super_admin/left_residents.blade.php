@@ -708,7 +708,7 @@
 
     // Export CSV
     document.getElementById("export-left-csv").addEventListener("click", function() {
-        table.download("csv", "left_residents_ledger.csv");
+        safeCsvDownload(table, "left_residents_ledger.csv");
     });
 
     // Handle Vacate Form Submit

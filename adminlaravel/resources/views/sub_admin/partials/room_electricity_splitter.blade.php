@@ -367,7 +367,7 @@
         var photoBtn = document.getElementById("btn-view-baseline-photo");
         var src = photoBtn.getAttribute("data-src");
         if (src) {
-            window.open(src, "_blank");
+            window.open(src, "_blank", "noopener,noreferrer");
         }
     }
 
