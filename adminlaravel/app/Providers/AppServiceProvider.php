@@ -2,6 +2,10 @@
 
 namespace App\Providers;
 
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -19,6 +23,25 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Dual-keyed login rate limiters (throttle both by IP and by target account identifier)
+        RateLimiter::for('web-login', function (Request $request) {
+            $email = strtolower(trim((string) $request->input('email', '')));
+            $limits = [Limit::perMinute(10)->by($request->ip())];
+            if ($email !== '') {
+                $limits[] = Limit::perMinute(10)->by('web-login:' . $email);
+            }
+            return $limits;
+        });
+
+        RateLimiter::for('api-login', function (Request $request) {
+            $identifier = strtolower(trim((string) ($request->input('email') ?? $request->input('phone', ''))));
+            $limits = [Limit::perMinute(10)->by($request->ip())];
+            if ($identifier !== '') {
+                $limits[] = Limit::perMinute(10)->by('api-login:' . $identifier);
+            }
+            return $limits;
+        });
+
         $appUrl = config('app.url');
         $originalUri = $_SERVER['HTTP_X_ORIGINAL_URI'] ?? $_SERVER['REQUEST_URI'] ?? '';
         $isSubfolder = str_contains($originalUri, '/rudrapgwebsite') || str_contains($appUrl, '/rudrapgwebsite');
@@ -39,10 +62,30 @@ class AppServiceProvider extends ServiceProvider
 
         \Illuminate\Support\Facades\View::composer('layouts.admin', function ($view) {
             $notifications = [];
+            $user = Auth::user();
+            $isSuperAdmin = $user && method_exists($user, 'isSuperAdmin') && $user->isSuperAdmin();
+            $allowedBranchIds = null;
+
+            if (!$isSuperAdmin) {
+                $allowedBranchIds = ($user && method_exists($user, 'branches'))
+                    ? $user->branches()->pluck('branches.id')->toArray()
+                    : [];
+            }
+
+            $scopeBranch = function ($query, string $column = 'branch_id') use ($isSuperAdmin, $allowedBranchIds) {
+                if (!$isSuperAdmin) {
+                    if (!empty($allowedBranchIds)) {
+                        $query->whereIn($column, $allowedBranchIds);
+                    } else {
+                        $query->whereRaw('1 = 0');
+                    }
+                }
+            };
 
             // Get pending registration requests
             $pendingRegistrations = \App\Models\RegistrationRequest::with(['student', 'branch'])
-                ->where('status', 'pending')
+                ->whereIn('status', ['PENDING', 'pending'])
+                ->tap(fn ($q) => $scopeBranch($q))
                 ->latest()
                 ->take(5)
                 ->get();
@@ -59,7 +102,8 @@ class AppServiceProvider extends ServiceProvider
 
             // Get pending payment proofs
             $pendingPayments = \App\Models\PaymentProof::with(['payment.student'])
-                ->where('status', 'pending')
+                ->whereIn('status', ['PENDING', 'pending'])
+                ->whereHas('payment', fn ($q) => $scopeBranch($q))
                 ->latest()
                 ->take(5)
                 ->get();
@@ -78,6 +122,7 @@ class AppServiceProvider extends ServiceProvider
             // Get pending complaints
             $pendingComplaints = \App\Models\Complaint::with(['student', 'branch'])
                 ->whereNotIn('status', ['RESOLVED', 'CLOSED', 'Resolved', 'Solved'])
+                ->tap(fn ($q) => $scopeBranch($q))
                 ->latest()
                 ->take(5)
                 ->get();
@@ -101,9 +146,9 @@ class AppServiceProvider extends ServiceProvider
             $notifications = array_slice($notifications, 0, 5);
 
             $view->with('systemNotifications', $notifications);
-            $view->with('pendingRegistrationCount', \App\Models\RegistrationRequest::whereIn('status', ['PENDING', 'pending'])->count());
-            $view->with('pendingPaymentCount', \App\Models\PaymentProof::whereIn('status', ['PENDING', 'pending'])->count());
-            $view->with('pendingComplaintsCount', \App\Models\Complaint::whereNotIn('status', ['RESOLVED', 'CLOSED', 'Resolved', 'Solved'])->count());
+            $view->with('pendingRegistrationCount', \App\Models\RegistrationRequest::whereIn('status', ['PENDING', 'pending'])->tap(fn ($q) => $scopeBranch($q))->count());
+            $view->with('pendingPaymentCount', \App\Models\PaymentProof::whereIn('status', ['PENDING', 'pending'])->whereHas('payment', fn ($q) => $scopeBranch($q))->count());
+            $view->with('pendingComplaintsCount', \App\Models\Complaint::whereNotIn('status', ['RESOLVED', 'CLOSED', 'Resolved', 'Solved'])->tap(fn ($q) => $scopeBranch($q))->count());
         });
     }
 }

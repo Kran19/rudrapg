@@ -9,6 +9,7 @@ use App\Services\AuthService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 
 class AuthController extends Controller
 {
@@ -80,7 +81,14 @@ class AuthController extends Controller
         }
 
         $user->password = Hash::make($validated['password']);
+        $user->setRememberToken(Str::random(60));
         $user->save();
+
+        // Revoke all other active API tokens so compromised/old devices are logged out
+        $currentTokenId = $user->currentAccessToken()?->id;
+        $user->tokens()
+            ->when($currentTokenId, fn ($q) => $q->where('id', '!=', $currentTokenId))
+            ->delete();
 
         return response()->json([
             'status' => 'success',

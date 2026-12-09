@@ -11,6 +11,7 @@ use App\Models\Student;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 
 class SuperAdminService
 {
@@ -82,7 +83,14 @@ class SuperAdminService
     {
         $user = User::where('role', 'SUB_ADMIN')->findOrFail($id);
         $user->status = ($user->status === 'ACTIVE') ? 'INACTIVE' : 'ACTIVE';
+        if ($user->status !== 'ACTIVE') {
+            $user->setRememberToken(Str::random(60));
+        }
         $user->save();
+
+        if ($user->status !== 'ACTIVE') {
+            $user->tokens()->delete();
+        }
 
         return $user;
     }
@@ -91,7 +99,9 @@ class SuperAdminService
     {
         $user = User::where('role', 'SUB_ADMIN')->findOrFail($id);
         $user->password = Hash::make($newPassword);
+        $user->setRememberToken(Str::random(60));
         $user->save();
+        $user->tokens()->delete();
 
         return $user;
     }

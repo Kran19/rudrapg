@@ -607,9 +607,10 @@ class SuperAdminController extends Controller
                 ]);
 
                 if (!empty($validated['password'])) {
-                    $user->update([
-                        'password' => $validated['password'],
-                    ]);
+                    $user->password = $validated['password'];
+                    $user->setRememberToken(\Illuminate\Support\Str::random(60));
+                    $user->save();
+                    $user->tokens()->delete();
                 }
 
                 $user->branches()->sync($validated['branches']);
@@ -659,7 +660,15 @@ class SuperAdminController extends Controller
         $user = User::where('role', 'SUB_ADMIN')->findOrFail($id);
         $newStatus = $user->status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
         
-        $user->update(['status' => $newStatus]);
+        $user->status = $newStatus;
+        if ($newStatus !== 'ACTIVE') {
+            $user->setRememberToken(\Illuminate\Support\Str::random(60));
+        }
+        $user->save();
+
+        if ($newStatus !== 'ACTIVE') {
+            $user->tokens()->delete();
+        }
 
         AuditLog::create([
             'user_id' => auth()->id(),
@@ -681,6 +690,7 @@ class SuperAdminController extends Controller
         $user = User::where('role', 'SUB_ADMIN')->findOrFail($id);
         
         DB::transaction(function () use ($user) {
+            $user->tokens()->delete();
             $user->branches()->detach();
             $user->forceDelete();
         });

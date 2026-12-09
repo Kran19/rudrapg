@@ -23,6 +23,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class SubAdminController extends Controller
 {
@@ -30,7 +32,7 @@ class SubAdminController extends Controller
     {
         $user = Auth::user();
         if (!$user) {
-            return Branch::first();
+            return null;
         }
 
         // If Super Admin, allow query parameter branch_id or default to first branch
@@ -45,7 +47,7 @@ class SubAdminController extends Controller
             return Branch::first();
         }
 
-        // For Sub Admin: prioritize their assigned branch from relationship
+        // For Sub Admin: prioritize their explicitly assigned branch from relationship
         if (method_exists($user, 'branches') && $user->branches()->exists()) {
             return $user->branches()->first();
         }
@@ -59,25 +61,18 @@ class SubAdminController extends Controller
             }
         }
 
-        // Heuristic match: match user email or name with branch name/code
-        if ($user->email || $user->name) {
-            $prefix = explode('@', $user->email)[0];
-            $matched = Branch::where('name', 'LIKE', "%{$prefix}%")
-                ->orWhere('code', 'LIKE', "%{$prefix}%")
-                ->orWhere('name', 'LIKE', "%{$user->name}%")
-                ->first();
-            if ($matched) {
-                DB::table('sub_admin_branch')->insertOrIgnore([
-                    'user_id' => $user->id,
-                    'branch_id' => $matched->id,
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]);
-                return $matched;
-            }
-        }
-
         return null;
+    }
+
+    protected function applyBranchScope($query, ?int $branchId, array $branchIds): void
+    {
+        if ($branchId) {
+            $query->where('branch_id', $branchId);
+        } elseif (!empty($branchIds)) {
+            $query->whereIn('branch_id', $branchIds);
+        } else {
+            $query->whereRaw('1 = 0');
+        }
     }
 
     protected function getAuthorizedBranchIds(): array
@@ -273,11 +268,7 @@ class SubAdminController extends Controller
         $pendingVerifications = RegistrationRequest::with(['student.documents', 'student.room', 'student.bed'])
             ->where('status', 'PENDING')
             ->where(function($q) use ($branchId, $branchIds) {
-                if ($branchId) {
-                    $q->where('branch_id', $branchId);
-                } else if (!empty($branchIds)) {
-                    $q->whereIn('branch_id', $branchIds);
-                }
+                $this->applyBranchScope($q, $branchId, $branchIds);
             })
             ->latest()
             ->get()
@@ -300,11 +291,7 @@ class SubAdminController extends Controller
                 $q->whereIn('status', ['APPROVED', 'ACTIVE', 'BED_ALLOCATED', 'KYC_APPROVED']);
             }])
             ->where(function($q) use ($branchId, $branchIds) {
-                if ($branchId) {
-                    $q->where('branch_id', $branchId);
-                } else if (!empty($branchIds)) {
-                    $q->whereIn('branch_id', $branchIds);
-                }
+                $this->applyBranchScope($q, $branchId, $branchIds);
             })
             ->orderBy('room_number')
             ->get();
@@ -319,11 +306,7 @@ class SubAdminController extends Controller
 
         $queue = RegistrationRequest::with(['student.documents', 'student.payments.proof', 'student.room', 'student.bed', 'branch'])
             ->where(function($q) use ($branch, $branchIds) {
-                if ($branch) {
-                    $q->where('branch_id', $branch->id);
-                } else if (!empty($branchIds)) {
-                    $q->whereIn('branch_id', $branchIds);
-                }
+                $this->applyBranchScope($q, $branch?->id, $branchIds);
             })
             ->latest()
             ->get()
@@ -406,11 +389,7 @@ class SubAdminController extends Controller
         $availableBeds = Bed::with('room')
             ->where('status', 'AVAILABLE')
             ->whereHas('room', function($q) use ($branch, $branchIds) {
-                if ($branch) {
-                    $q->where('branch_id', $branch->id);
-                } else if (!empty($branchIds)) {
-                    $q->whereIn('branch_id', $branchIds);
-                }
+                $this->applyBranchScope($q, $branch?->id, $branchIds);
             })
             ->get()
             ->map(function ($b) {
@@ -486,9 +465,13 @@ class SubAdminController extends Controller
             return response()->json(['status' => 'error', 'message' => 'Please select an available Room & Bed from the dropdown.'], 422);
         }
 
-        $bed = Bed::find($selectedBedId);
+        $bed = Bed::with('room')
+            ->whereHas('room', function ($q) use ($requestRecord) {
+                $q->where('branch_id', $requestRecord->branch_id);
+            })
+            ->find($selectedBedId);
         if (!$bed || ($bed->status !== 'AVAILABLE' && $bed->id !== $student->bed_id)) {
-            return response()->json(['status' => 'error', 'message' => 'Selected bed is no longer available.'], 422);
+            return response()->json(['status' => 'error', 'message' => 'Selected bed is not available in this branch.'], 422);
         }
 
         $monthlyRent = $request->filled('monthly_rent') ? (float)$request->input('monthly_rent') : (float)$bed->monthly_rent;
@@ -652,7 +635,14 @@ class SubAdminController extends Controller
             }
         }
 
-        $bed = Bed::find($selectedBedId);
+        $bed = Bed::with('room')
+            ->whereHas('room', function ($q) use ($requestRecord) {
+                $q->where('branch_id', $requestRecord->branch_id);
+            })
+            ->find($selectedBedId);
+        if (!$bed) {
+            return response()->json(['status' => 'error', 'message' => 'Selected bed does not belong to this branch.'], 403);
+        }
 
         DB::transaction(function () use ($requestRecord, $student, $bed) {
             $requestRecord->update([
@@ -863,11 +853,7 @@ class SubAdminController extends Controller
                 'branch'
             ])
             ->where(function($q) use ($branch, $branchIds) {
-                if ($branch) {
-                    $q->where('branch_id', $branch->id);
-                } else if (!empty($branchIds)) {
-                    $q->whereIn('branch_id', $branchIds);
-                }
+                $this->applyBranchScope($q, $branch?->id, $branchIds);
             })
             ->orderBy('floor_number')
             ->orderBy('room_number')
@@ -1077,11 +1063,7 @@ class SubAdminController extends Controller
 
         $duesData = Payment::with(['student.room', 'student.bed', 'branch', 'proof'])
             ->where(function($q) use ($branch, $branchIds) {
-                if ($branch) {
-                    $q->where('branch_id', $branch->id);
-                } else if (!empty($branchIds)) {
-                    $q->whereIn('branch_id', $branchIds);
-                }
+                $this->applyBranchScope($q, $branch?->id, $branchIds);
             })
             ->latest()
             ->get()
@@ -1128,11 +1110,7 @@ class SubAdminController extends Controller
         $students = Student::with(['room', 'bed'])
             ->where('status', 'APPROVED')
             ->where(function($q) use ($branch, $branchIds) {
-                if ($branch) {
-                    $q->where('branch_id', $branch->id);
-                } else if (!empty($branchIds)) {
-                    $q->whereIn('branch_id', $branchIds);
-                }
+                $this->applyBranchScope($q, $branch?->id, $branchIds);
             })
             ->get()
             ->map(function ($st) {
@@ -1438,11 +1416,7 @@ class SubAdminController extends Controller
 
         $readingsData = ElectricityReading::with(['student.documents', 'room', 'branch'])
             ->where(function($q) use ($branch, $branchIds) {
-                if ($branch) {
-                    $q->where('branch_id', $branch->id);
-                } else if (!empty($branchIds)) {
-                    $q->whereIn('branch_id', $branchIds);
-                }
+                $this->applyBranchScope($q, $branch?->id, $branchIds);
             })
             ->latest('id')
             ->get()
@@ -1481,11 +1455,7 @@ class SubAdminController extends Controller
         $students = Student::with(['room', 'bed'])
             ->where('status', 'APPROVED')
             ->where(function($q) use ($branch, $branchIds) {
-                if ($branch) {
-                    $q->where('branch_id', $branch->id);
-                } else if (!empty($branchIds)) {
-                    $q->whereIn('branch_id', $branchIds);
-                }
+                $this->applyBranchScope($q, $branch?->id, $branchIds);
             })
             ->get();
 
@@ -1494,11 +1464,7 @@ class SubAdminController extends Controller
                 $q->whereIn('status', ['APPROVED', 'ACTIVE', 'BED_ALLOCATED', 'KYC_APPROVED']);
             }])
             ->where(function($q) use ($branch, $branchIds) {
-                if ($branch) {
-                    $q->where('branch_id', $branch->id);
-                } else if (!empty($branchIds)) {
-                    $q->whereIn('branch_id', $branchIds);
-                }
+                $this->applyBranchScope($q, $branch?->id, $branchIds);
             })
             ->orderBy('room_number')
             ->get();
@@ -2247,11 +2213,7 @@ class SubAdminController extends Controller
 
         $ticketsData = Complaint::with(['student', 'room', 'branch'])
             ->where(function($q) use ($branch, $branchIds) {
-                if ($branch) {
-                    $q->where('branch_id', $branch->id);
-                } else if (!empty($branchIds)) {
-                    $q->whereIn('branch_id', $branchIds);
-                }
+                $this->applyBranchScope($q, $branch?->id, $branchIds);
             })
             ->latest()
             ->get()
@@ -2356,6 +2318,9 @@ class SubAdminController extends Controller
         ]);
 
         $branch = $this->getActiveBranch();
+        if (!Auth::user()->isSuperAdmin() && !$branch) {
+            return response()->json(['status' => 'error', 'message' => 'Unauthorized action: No branch assigned to your account.'], 403);
+        }
 
         $announcement = Announcement::create([
             'branch_id' => $branch ? $branch->id : null,
@@ -2411,53 +2376,44 @@ class SubAdminController extends Controller
 
         // Calculate counts strictly scoped to the active branch
         $totalBeds = Bed::whereHas('room', function($q) use ($branchId, $branchIds) {
-            if ($branchId) $q->where('branch_id', $branchId);
-            else if (!empty($branchIds)) $q->whereIn('branch_id', $branchIds);
+            $this->applyBranchScope($q, $branchId, $branchIds);
         })->count();
 
         $occupiedBeds = Bed::where('status', 'OCCUPIED')->whereHas('room', function($q) use ($branchId, $branchIds) {
-            if ($branchId) $q->where('branch_id', $branchId);
-            else if (!empty($branchIds)) $q->whereIn('branch_id', $branchIds);
+            $this->applyBranchScope($q, $branchId, $branchIds);
         })->count();
 
         $availableBeds = Bed::where('status', 'AVAILABLE')->whereHas('room', function($q) use ($branchId, $branchIds) {
-            if ($branchId) $q->where('branch_id', $branchId);
-            else if (!empty($branchIds)) $q->whereIn('branch_id', $branchIds);
+            $this->applyBranchScope($q, $branchId, $branchIds);
         })->count();
 
         $pendingRegs = RegistrationRequest::whereIn('status', ['PENDING', 'pending'])
             ->where(function($q) use ($branchId, $branchIds) {
-                if ($branchId) $q->where('branch_id', $branchId);
-                else if (!empty($branchIds)) $q->whereIn('branch_id', $branchIds);
+                $this->applyBranchScope($q, $branchId, $branchIds);
             })->count();
 
         $pendingProofs = PaymentProof::whereIn('status', ['PENDING', 'pending'])
             ->whereHas('payment', function($q) use ($branchId, $branchIds) {
-                if ($branchId) $q->where('branch_id', $branchId);
-                else if (!empty($branchIds)) $q->whereIn('branch_id', $branchIds);
+                $this->applyBranchScope($q, $branchId, $branchIds);
             })->count();
 
         $overdueRents = Student::where('rent_status', 'DUE')
             ->where(function($q) use ($branchId, $branchIds) {
-                if ($branchId) $q->where('branch_id', $branchId);
-                else if (!empty($branchIds)) $q->whereIn('branch_id', $branchIds);
+                $this->applyBranchScope($q, $branchId, $branchIds);
             })->count();
 
         $pendingPasswordResets = PasswordResetRequest::where('status', 'PENDING')
             ->where(function($q) use ($branchId, $branchIds) {
-                if ($branchId) $q->where('branch_id', $branchId);
-                else if (!empty($branchIds)) $q->whereIn('branch_id', $branchIds);
+                $this->applyBranchScope($q, $branchId, $branchIds);
             })->count();
 
         $pendingComplaints = Complaint::whereNotIn('status', ['RESOLVED', 'CLOSED', 'Resolved', 'Solved'])
             ->where(function($q) use ($branchId, $branchIds) {
-                if ($branchId) $q->where('branch_id', $branchId);
-                else if (!empty($branchIds)) $q->whereIn('branch_id', $branchIds);
+                $this->applyBranchScope($q, $branchId, $branchIds);
             })->count();
 
         $monthlyRevenue = Payment::where(function($q) use ($branchId, $branchIds) {
-                if ($branchId) $q->where('branch_id', $branchId);
-                else if (!empty($branchIds)) $q->whereIn('branch_id', $branchIds);
+                $this->applyBranchScope($q, $branchId, $branchIds);
             })
             ->whereIn('status', ['PAID', 'VERIFIED'])
             ->whereMonth('payment_date', now()->month)
@@ -2486,11 +2442,7 @@ class SubAdminController extends Controller
 
         $ticketsData = Complaint::with(['student', 'room', 'branch'])
             ->where(function($q) use ($branch, $branchIds) {
-                if ($branch) {
-                    $q->where('branch_id', $branch->id);
-                } else if (!empty($branchIds)) {
-                    $q->whereIn('branch_id', $branchIds);
-                }
+                $this->applyBranchScope($q, $branch?->id, $branchIds);
             })
             ->latest()
             ->get()
@@ -2630,7 +2582,11 @@ class SubAdminController extends Controller
         }
 
         $user = $resetReq->user;
+        if (!$user || $user->role !== 'STUDENT') {
+            abort(403, 'Unauthorized action: Password reset requests are restricted to resident accounts.');
+        }
         $user->password = Hash::make($validated['new_password']);
+        $user->setRememberToken(Str::random(60));
         $user->tokens()->delete();
         $user->save();
 
@@ -2674,25 +2630,38 @@ class SubAdminController extends Controller
             abort(403, 'Unauthorized access: Cannot reset password for resident of another branch.');
         }
 
-        $last10 = $student->phone ? substr(preg_replace('/[^0-9]/', '', $student->phone), -10) : null;
+        $user = ($student->user && $student->user->role === 'STUDENT') ? $student->user : null;
 
-        $matchingUsers = collect();
-        if ($student->user && $student->user->role === 'STUDENT') {
-            $matchingUsers->push($student->user);
-        }
-        if ($last10) {
-            $byPhone = User::where('role', 'STUDENT')
-                ->whereRaw('SUBSTR(REPLACE(REPLACE(REPLACE(phone, "+", ""), " ", ""), "-", ""), -10) = ?', [$last10])
-                ->get();
-            $matchingUsers = $matchingUsers->merge($byPhone);
-        }
-        if ($student->email) {
-            $byEmail = User::where('role', 'STUDENT')->where('email', $student->email)->get();
-            $matchingUsers = $matchingUsers->merge($byEmail);
-        }
-        $matchingUsers = $matchingUsers->unique('id');
+        if (!$user) {
+            $last10 = $student->phone ? substr(preg_replace('/[^0-9]/', '', $student->phone), -10) : null;
+            $candidateQuery = User::where('role', 'STUDENT')
+                ->whereDoesntHave('studentProfile', function ($q) use ($student) {
+                    $q->where('id', '!=', $student->id)
+                      ->where('branch_id', '!=', $student->branch_id);
+                })
+                ->where(function ($q) use ($student, $last10) {
+                    $hasCondition = false;
+                    if ($last10) {
+                        $q->whereRaw('SUBSTR(REPLACE(REPLACE(REPLACE(phone, "+", ""), " ", ""), "-", ""), -10) = ?', [$last10]);
+                        $hasCondition = true;
+                    }
+                    if ($student->email) {
+                        if ($hasCondition) {
+                            $q->orWhere('email', $student->email);
+                        } else {
+                            $q->where('email', $student->email);
+                            $hasCondition = true;
+                        }
+                    }
+                    if (!$hasCondition) {
+                        $q->whereRaw('1 = 0');
+                    }
+                });
 
-        if ($matchingUsers->isEmpty()) {
+            $user = $candidateQuery->first();
+        }
+
+        if (!$user) {
             $user = User::create([
                 'name' => $student->full_name,
                 'email' => $student->email ?: ($student->phone . '@rudrapg.com'),
@@ -2704,29 +2673,16 @@ class SubAdminController extends Controller
             $student->user_id = $user->id;
             $student->save();
         } else {
-            $primaryUser = $matchingUsers->firstWhere('id', $student->user_id) 
-                        ?? $matchingUsers->firstWhere('role', 'STUDENT') 
-                        ?? $matchingUsers->first();
-
-            if ($student->user_id !== $primaryUser->id) {
-                $student->user_id = $primaryUser->id;
+            if ($student->user_id !== $user->id) {
+                $student->user_id = $user->id;
                 $student->save();
             }
 
-            if (str_contains(strtolower($primaryUser->name), 'demo') || str_contains(strtolower($primaryUser->email), 'demo')) {
-                $primaryUser->name = $student->full_name;
-                if ($student->email && !str_contains($student->email, 'demo')) {
-                    $primaryUser->email = $student->email;
-                }
-            }
-
-            foreach ($matchingUsers as $u) {
-                $u->password = Hash::make($validated['new_password']);
-                $u->status = 'ACTIVE';
-                $u->tokens()->delete();
-                $u->save();
-            }
-            $user = $primaryUser;
+            $user->password = Hash::make($validated['new_password']);
+            $user->status = 'ACTIVE';
+            $user->setRememberToken(Str::random(60));
+            $user->tokens()->delete();
+            $user->save();
         }
 
         $pendingReq = PasswordResetRequest::where('user_id', $user->id)
@@ -2785,8 +2741,8 @@ class SubAdminController extends Controller
 
         $validated = $request->validate([
             'full_name' => ['required', 'string', 'max:255'],
-            'phone' => ['required', 'string', 'max:20'],
-            'email' => ['nullable', 'email', 'max:255'],
+            'phone' => ['required', 'string', 'max:20', Rule::unique('users', 'phone')->ignore($student->user_id)],
+            'email' => ['nullable', 'email', 'max:255', Rule::unique('users', 'email')->ignore($student->user_id)],
             'joining_date' => ['nullable', 'date'],
             'aadhaar_number' => ['nullable', 'string', 'max:30'],
             'pan_number' => ['nullable', 'string', 'max:30'],
@@ -2866,9 +2822,7 @@ class SubAdminController extends Controller
                 $q->latest();
             }])
             ->where(function ($q) use ($branchIds) {
-                if (!empty($branchIds)) {
-                    $q->whereIn('branch_id', $branchIds);
-                }
+                $this->applyBranchScope($q, null, $branchIds);
             })
             ->where(function ($q) {
                 $q->where('status', 'EXITED')
@@ -2957,9 +2911,7 @@ class SubAdminController extends Controller
         // Active branch residents who can be vacated
         $activeStudents = Student::where('status', 'APPROVED')
             ->where(function ($q) use ($branchIds) {
-                if (!empty($branchIds)) {
-                    $q->whereIn('branch_id', $branchIds);
-                }
+                $this->applyBranchScope($q, null, $branchIds);
             })
             ->with(['branch', 'room', 'bed'])
             ->orderBy('full_name')
@@ -2981,7 +2933,7 @@ class SubAdminController extends Controller
         $student = Student::withTrashed()->findOrFail($id);
         $branchIds = $this->getAuthorizedBranchIds();
 
-        if (!empty($branchIds) && !in_array($student->branch_id, $branchIds)) {
+        if (!in_array($student->branch_id, $branchIds)) {
             abort(403, 'Unauthorized access: Cannot vacate resident belonging to another branch.');
         }
 
@@ -3059,7 +3011,7 @@ class SubAdminController extends Controller
         $student = Student::withTrashed()->findOrFail($id);
         $branchIds = $this->getAuthorizedBranchIds();
 
-        if (!empty($branchIds) && !in_array($student->branch_id, $branchIds)) {
+        if (!in_array($student->branch_id, $branchIds)) {
             abort(403, 'Unauthorized access: Cannot update settlement for resident of another branch.');
         }
 
@@ -3098,7 +3050,7 @@ class SubAdminController extends Controller
         $student = Student::withTrashed()->findOrFail($id);
         $branchIds = $this->getAuthorizedBranchIds();
 
-        if (!empty($branchIds) && !in_array($student->branch_id, $branchIds)) {
+        if (!in_array($student->branch_id, $branchIds)) {
             abort(403, 'Unauthorized access: Cannot reinstate resident of another branch.');
         }
 

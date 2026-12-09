@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 
 class WebAuthController extends Controller
 {
@@ -128,7 +129,13 @@ class WebAuthController extends Controller
         }
 
         $user->password = Hash::make($validated['password']);
+        $user->setRememberToken(Str::random(60));
         $user->save();
+        $user->tokens()->delete();
+
+        if ($request->hasSession()) {
+            $request->session()->regenerate();
+        }
 
         if ($request->wantsJson() || $request->ajax()) {
             return response()->json([

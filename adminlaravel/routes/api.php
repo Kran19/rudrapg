@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('v1')->group(function () {
 
     // Public Auth & Student QR Registration (Rate-Limited)
-    Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
+    Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:api-login');
     Route::post('/auth/forgot-password-request', [AuthController::class, 'requestPasswordReset'])->middleware('throttle:5,10');
     Route::post('/student/register', [StudentApiController::class, 'register'])->middleware('throttle:5,10');
     Route::post('/branch/verify-qr', [StudentApiController::class, 'verifyBranchQr'])->middleware('throttle:30,1');

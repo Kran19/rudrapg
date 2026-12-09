@@ -16,7 +16,7 @@ Route::redirect('/sub-admin', '/login');
 
 // Authentication Web Routes
 Route::get('/login', [WebAuthController::class, 'showLoginForm'])->name('login');
-Route::post('/login', [WebAuthController::class, 'login'])->middleware('throttle:10,1')->name('login.post');
+Route::post('/login', [WebAuthController::class, 'login'])->middleware('throttle:web-login')->name('login.post');
 Route::post('/logout', [WebAuthController::class, 'logout'])->name('logout');
 
 // Uncached Direct Mobile APK Download Route
