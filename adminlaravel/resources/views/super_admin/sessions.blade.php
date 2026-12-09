@@ -15,12 +15,20 @@
                 <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">
                     Zero Data Loss Safe
                 </span>
+                <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300">
+                    <i class="fa-solid fa-circle text-[7px] text-emerald-500 mr-1"></i>
+                    Live Sync: <span id="sessions-last-synced">{{ $summary['server_time_ist'] ?? '' }}</span>
+                </span>
             </div>
             <p class="text-xs text-slate-500 dark:text-slate-400">
-                Monitor every logged-in Web Portal &amp; Mobile App device across all roles. Killing a session only signs out that device — user, resident, KYC, and payment records are never modified or deleted.
+                100% live data from active encrypted session store (<span class="font-mono font-semibold">{{ $summary['session_driver'] }}</span>) &amp; Sanctum token table. Killing a session only signs out that device — user, resident, KYC, and payment records are never modified or deleted.
             </p>
         </div>
         <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+            <label class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300 cursor-pointer select-none">
+                <input type="checkbox" id="auto-refresh-toggle" checked class="rounded border-slate-300 text-blue-600 focus:ring-blue-500">
+                <span>Auto-Refresh (30s)</span>
+            </label>
             <button type="button" id="refresh-sessions-btn"
                     class="px-4 py-2.5 text-xs font-bold rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-all flex items-center gap-2 cursor-pointer">
                 <i class="fa-solid fa-rotate" id="refresh-sessions-icon"></i> Refresh Live
@@ -320,8 +328,13 @@
             }},
             {title: "Last Activity", field: "last_active", minWidth: 165, formatter: function(cell){
                 var row = cell.getRow().getData();
+                var subLine = row.session_type === "api"
+                    ? ('Created: ' + (row.created_at || 'N/A'))
+                    : (row.created_at && row.created_at !== 'Active Web Session'
+                        ? ('Logged in: ' + row.created_at)
+                        : 'Web Idle Timeout: {{ $summary['session_lifetime_minutes'] }}m');
                 return '<div><div class="text-xs font-semibold text-slate-800 dark:text-slate-200">' + escHtml(row.last_active) + '</div>'
-                    + '<div class="text-[10px] text-slate-400">' + escHtml(row.session_type === "api" ? ('Created: ' + row.created_at) : 'Web Idle Limit: {{ $summary['session_lifetime_minutes'] }}m') + '</div></div>';
+                    + '<div class="text-[10px] text-slate-400">' + escHtml(subLine) + '</div></div>';
             }},
             {title: "Actions", field: "row_id", minWidth: 215, headerSort: false, formatter: function(cell){
                 var row = cell.getRow().getData();
@@ -420,6 +433,10 @@
             document.getElementById("kpi-guest-sessions").textContent = payload.summary.guest_sessions_count;
             document.getElementById("kpi-remember-users").textContent = payload.summary.remember_me_users_count;
             document.getElementById("kpi-mobile-sessions").textContent = payload.summary.mobile_sessions_count;
+            if (payload.summary.server_time_ist) {
+                var syncEl = document.getElementById("sessions-last-synced");
+                if (syncEl) syncEl.textContent = payload.summary.server_time_ist;
+            }
         }
         if (Array.isArray(payload.users)) {
             usersTable.replaceData(payload.users).then(applyUsersFilters);
@@ -442,24 +459,36 @@
         return data || {};
     }
 
-    document.getElementById("refresh-sessions-btn").addEventListener("click", function() {
+    function fetchLiveSessions(showToast) {
         var icon = document.getElementById("refresh-sessions-icon");
-        icon.classList.add("fa-spin");
-        fetch("{{ route('super_admin.sessions.data') }}", {
+        if (icon) icon.classList.add("fa-spin");
+        fetch("{{ route('super_admin.sessions.data') }}?_t=" + Date.now(), {
+            cache: "no-store",
             headers: { "Accept": "application/json" }
         })
         .then(parseJsonResponse)
         .then(function(res) {
             applyLivePayload(res.data);
-            toastr.success("Live sessions refreshed.");
+            if (showToast) toastr.success("Live sessions refreshed.");
         })
         .catch(function(err) {
-            toastr.error(err.message || "Failed to refresh sessions.");
+            if (showToast) toastr.error(err.message || "Failed to refresh sessions.");
         })
         .finally(function() {
-            icon.classList.remove("fa-spin");
+            if (icon) icon.classList.remove("fa-spin");
         });
+    }
+
+    document.getElementById("refresh-sessions-btn").addEventListener("click", function() {
+        fetchLiveSessions(true);
     });
+
+    setInterval(function() {
+        var toggle = document.getElementById("auto-refresh-toggle");
+        if (toggle && toggle.checked && document.visibilityState === "visible") {
+            fetchLiveSessions(false);
+        }
+    }, 30000);
 
     function confirmKillSingleSession(row) {
         Swal.fire({

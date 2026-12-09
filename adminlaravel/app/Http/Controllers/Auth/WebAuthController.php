@@ -58,6 +58,11 @@ class WebAuthController extends Controller
             }
 
             $request->session()->regenerate();
+            $request->session()->put('_device_meta', [
+                'ip' => (string) ($request->ip() ?? ''),
+                'user_agent' => substr((string) ($request->userAgent() ?? ''), 0, 255),
+                'logged_in_at' => time(),
+            ]);
 
             if ($user->role === 'SUPER_ADMIN') {
                 return redirect()->intended(route('super_admin.dashboard'))->with('success', 'Welcome back, Super Admin!');
@@ -135,6 +140,11 @@ class WebAuthController extends Controller
 
         if ($request->hasSession()) {
             $request->session()->regenerate();
+            $request->session()->put('_device_meta', [
+                'ip' => (string) ($request->ip() ?? ''),
+                'user_agent' => substr((string) ($request->userAgent() ?? ''), 0, 255),
+                'logged_in_at' => time(),
+            ]);
         }
 
         if ($request->wantsJson() || $request->ajax()) {

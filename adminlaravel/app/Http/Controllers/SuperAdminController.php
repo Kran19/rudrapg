@@ -1908,7 +1908,65 @@ class SuperAdminController extends Controller
         return null;
     }
 
-    protected function collectActiveWebSessions(?string $currentSessionId = null): array
+    protected function parseUserAgentSummary(?string $ua): string
+    {
+        $ua = trim((string) $ua);
+        if ($ua === '') {
+            return '';
+        }
+
+        if (stripos($ua, 'Dart') !== false) {
+            return 'Flutter Mobile App';
+        }
+
+        $browser = 'Browser';
+        if (stripos($ua, 'Edg/') !== false || stripos($ua, 'Edge/') !== false) {
+            $browser = 'Edge';
+        } elseif (stripos($ua, 'OPR/') !== false || stripos($ua, 'Opera') !== false) {
+            $browser = 'Opera';
+        } elseif (stripos($ua, 'Chrome/') !== false && stripos($ua, 'Chromium') === false) {
+            $browser = 'Chrome';
+        } elseif (stripos($ua, 'Firefox/') !== false) {
+            $browser = 'Firefox';
+        } elseif (stripos($ua, 'Safari/') !== false) {
+            $browser = 'Safari';
+        }
+
+        $os = '';
+        if (stripos($ua, 'Windows') !== false) {
+            $os = 'Windows';
+        } elseif (stripos($ua, 'Android') !== false) {
+            $os = 'Android';
+        } elseif (stripos($ua, 'iPhone') !== false) {
+            $os = 'iPhone';
+        } elseif (stripos($ua, 'iPad') !== false) {
+            $os = 'iPad';
+        } elseif (stripos($ua, 'Macintosh') !== false || stripos($ua, 'Mac OS') !== false) {
+            $os = 'macOS';
+        } elseif (stripos($ua, 'Linux') !== false) {
+            $os = 'Linux';
+        }
+
+        return $os !== '' ? "{$browser} on {$os}" : $browser;
+    }
+
+    protected function formatWebDeviceDetail(?string $ua, ?string $ip): string
+    {
+        $parsed = $this->parseUserAgentSummary($ua);
+        $ip = trim((string) $ip);
+        if ($parsed !== '' && $ip !== '') {
+            return "{$parsed} • {$ip}";
+        }
+        if ($parsed !== '') {
+            return $parsed;
+        }
+        if ($ip !== '') {
+            return "Web Browser • {$ip}";
+        }
+        return 'Web Browser (pre-tracking session)';
+    }
+
+    protected function collectActiveWebSessions(?string $currentSessionId = null, ?Request $request = null): array
     {
         $driver = (string) config('session.driver', 'file');
         $lifetimeMinutes = (int) config('session.lifetime', 120);
@@ -1917,6 +1975,7 @@ class SuperAdminController extends Controller
         $sessions = [];
         $guestCount = 0;
         $expiredCount = 0;
+        $foundCurrent = false;
 
         if ($driver === 'file') {
             $dir = (string) config('session.files');
@@ -1935,15 +1994,25 @@ class SuperAdminController extends Controller
                     $uid = $this->extractAuthenticatedUserIdFromSessionData($data);
                     if ($uid) {
                         $rawId = basename($file);
+                        $isCurrent = $currentSessionId !== null && hash_equals($currentSessionId, $rawId);
+                        if ($isCurrent) {
+                            $foundCurrent = true;
+                        }
+                        $meta = isset($data['_device_meta']) && is_array($data['_device_meta']) ? $data['_device_meta'] : [];
+                        $ip = !empty($meta['ip']) ? (string) $meta['ip'] : ($isCurrent && $request ? (string) $request->ip() : null);
+                        $ua = !empty($meta['user_agent']) ? (string) $meta['user_agent'] : ($isCurrent && $request ? (string) $request->userAgent() : null);
+                        $loggedInTs = !empty($meta['logged_in_at']) ? (int) $meta['logged_in_at'] : null;
+
                         $sessions[] = [
                             'raw_id' => $rawId,
                             'session_ref' => $this->hashSessionRef($rawId),
                             'display_id' => 'WEB-' . strtoupper(substr($rawId, 0, 8)),
                             'user_id' => $uid,
-                            'ip_address' => null,
-                            'device_detail' => 'Web Admin Portal (Browser)',
-                            'last_activity_ts' => $mtime,
-                            'is_current' => $currentSessionId !== null && hash_equals($currentSessionId, $rawId),
+                            'ip_address' => $ip,
+                            'device_detail' => $this->formatWebDeviceDetail($ua, $ip),
+                            'logged_in_ts' => $loggedInTs,
+                            'last_activity_ts' => $isCurrent ? max($mtime, time()) : $mtime,
+                            'is_current' => $isCurrent,
                         ];
                     } else {
                         $guestCount++;
@@ -1960,32 +2029,61 @@ class SuperAdminController extends Controller
                         $expiredCount++;
                         continue;
                     }
-                    $uid = !empty($row->user_id) ? (int) $row->user_id : null;
-                    if (!$uid && !empty($row->payload)) {
+                    $data = [];
+                    if (!empty($row->payload)) {
                         $decodedRaw = base64_decode((string) $row->payload, true);
                         if (is_string($decodedRaw)) {
-                            $uid = $this->extractAuthenticatedUserIdFromSessionData($this->decodeSessionPayload($decodedRaw));
+                            $data = $this->decodeSessionPayload($decodedRaw);
                         }
                     }
+                    $uid = !empty($row->user_id) ? (int) $row->user_id : $this->extractAuthenticatedUserIdFromSessionData($data);
                     if ($uid) {
                         $rawId = (string) $row->id;
-                        $ip = !empty($row->ip_address) ? (string) $row->ip_address : null;
-                        $ua = !empty($row->user_agent) ? Str::limit((string) $row->user_agent, 60) : 'Web Browser';
+                        $isCurrent = $currentSessionId !== null && hash_equals($currentSessionId, $rawId);
+                        if ($isCurrent) {
+                            $foundCurrent = true;
+                        }
+                        $meta = isset($data['_device_meta']) && is_array($data['_device_meta']) ? $data['_device_meta'] : [];
+                        $ip = !empty($row->ip_address) ? (string) $row->ip_address : (!empty($meta['ip']) ? (string) $meta['ip'] : ($isCurrent && $request ? (string) $request->ip() : null));
+                        $ua = !empty($row->user_agent) ? (string) $row->user_agent : (!empty($meta['user_agent']) ? (string) $meta['user_agent'] : ($isCurrent && $request ? (string) $request->userAgent() : null));
+                        $loggedInTs = !empty($meta['logged_in_at']) ? (int) $meta['logged_in_at'] : null;
+
                         $sessions[] = [
                             'raw_id' => $rawId,
                             'session_ref' => $this->hashSessionRef($rawId),
                             'display_id' => 'WEB-' . strtoupper(substr($rawId, 0, 8)),
                             'user_id' => $uid,
                             'ip_address' => $ip,
-                            'device_detail' => $ip ? ($ip . ' • ' . $ua) : $ua,
-                            'last_activity_ts' => $lastAct,
-                            'is_current' => $currentSessionId !== null && hash_equals($currentSessionId, $rawId),
+                            'device_detail' => $this->formatWebDeviceDetail($ua, $ip),
+                            'logged_in_ts' => $loggedInTs,
+                            'last_activity_ts' => $isCurrent ? max($lastAct, time()) : $lastAct,
+                            'is_current' => $isCurrent,
                         ];
                     } else {
                         $guestCount++;
                     }
                 }
             }
+        }
+
+        // Ensure the live authenticated current request session is always reflected even before end-of-request flush
+        if (!$foundCurrent && $currentSessionId !== null && $currentSessionId !== '' && Auth::check()) {
+            $meta = ($request && $request->hasSession()) ? $request->session()->get('_device_meta', []) : [];
+            $ip = (is_array($meta) && !empty($meta['ip'])) ? (string) $meta['ip'] : ($request ? (string) $request->ip() : null);
+            $ua = (is_array($meta) && !empty($meta['user_agent'])) ? (string) $meta['user_agent'] : ($request ? (string) $request->userAgent() : null);
+            $loggedInTs = (is_array($meta) && !empty($meta['logged_in_at'])) ? (int) $meta['logged_in_at'] : time();
+
+            $sessions[] = [
+                'raw_id' => $currentSessionId,
+                'session_ref' => $this->hashSessionRef($currentSessionId),
+                'display_id' => 'WEB-' . strtoupper(substr($currentSessionId, 0, 8)),
+                'user_id' => (int) Auth::id(),
+                'ip_address' => $ip,
+                'device_detail' => $this->formatWebDeviceDetail($ua, $ip),
+                'logged_in_ts' => $loggedInTs,
+                'last_activity_ts' => time(),
+                'is_current' => true,
+            ];
         }
 
         return [
@@ -2027,14 +2125,30 @@ class SuperAdminController extends Controller
         return false;
     }
 
+    protected function formatApiTokenDetail(?string $tokenName): string
+    {
+        $name = trim((string) $tokenName);
+        if ($name === '' || $name === 'api_token_student') {
+            return 'Student App Token';
+        }
+        if ($name === 'api_token_sub_admin') {
+            return 'Sub-Admin API Token';
+        }
+        if ($name === 'api_token_super_admin') {
+            return 'Super-Admin API Token';
+        }
+        return $name;
+    }
+
     protected function buildSessionsPayload(Request $request): array
     {
         $currentSessionId = $request->hasSession() ? $request->session()->getId() : null;
-        $webData = $this->collectActiveWebSessions($currentSessionId);
+        $webData = $this->collectActiveWebSessions($currentSessionId, $request);
         $webSessions = $webData['sessions'];
 
         $sanctumExpMin = config('sanctum.expiration');
         $activeTokens = DB::table('personal_access_tokens')
+            ->where('tokenable_type', User::class)
             ->when($sanctumExpMin, function ($q) use ($sanctumExpMin) {
                 $q->where('created_at', '>=', now()->subMinutes((int) $sanctumExpMin));
             })
@@ -2173,7 +2287,7 @@ class SuperAdminController extends Controller
                 'user_device_count' => $deviceCountByUser[$ws['user_id']] ?? 1,
                 'channel_label' => 'Web Admin Portal',
                 'device_detail' => $ws['device_detail'],
-                'created_at' => 'Active Session',
+                'created_at' => !empty($ws['logged_in_ts']) ? $formatIst((int) $ws['logged_in_ts']) : 'Active Web Session',
                 'last_active' => $formatIst((int) $ws['last_activity_ts']),
                 'last_active_ts' => (int) $ws['last_activity_ts'],
                 'is_current' => (bool) $ws['is_current'],
@@ -2199,7 +2313,7 @@ class SuperAdminController extends Controller
                 'branch_name' => $resolveBranchName($u),
                 'user_device_count' => $deviceCountByUser[$uid] ?? 1,
                 'channel_label' => 'Mobile App / API',
-                'device_detail' => $tk->name ?: 'Sanctum Token',
+                'device_detail' => $this->formatApiTokenDetail($tk->name),
                 'created_at' => $createdTs > 0 ? $formatIst($createdTs) : 'N/A',
                 'last_active' => $lastUsedTs > 0 ? $formatIst($lastUsedTs) : 'Never Used',
                 'last_active_ts' => $lastUsedTs,
@@ -2222,6 +2336,7 @@ class SuperAdminController extends Controller
                 'session_driver' => $webData['driver'],
                 'session_lifetime_minutes' => $webData['lifetime_minutes'],
                 'sanctum_expiration_minutes' => $sanctumExpMin ? (int) $sanctumExpMin : null,
+                'server_time_ist' => now()->timezone('Asia/Kolkata')->format('d M Y, h:i:s A') . ' IST',
             ],
             'users' => $usersList,
             'sessions' => $sessionsList,
@@ -2231,11 +2346,14 @@ class SuperAdminController extends Controller
     public function sessions(Request $request)
     {
         $payload = $this->buildSessionsPayload($request);
-        return view('super_admin.sessions', [
-            'summary' => $payload['summary'],
-            'usersSessions' => $payload['users'],
-            'activeSessions' => $payload['sessions'],
-        ]);
+        return response()
+            ->view('super_admin.sessions', [
+                'summary' => $payload['summary'],
+                'usersSessions' => $payload['users'],
+                'activeSessions' => $payload['sessions'],
+            ])
+            ->header('Cache-Control', 'no-store, no-cache, must-revalidate, private')
+            ->header('Pragma', 'no-cache');
     }
 
     public function sessionsData(Request $request)
@@ -2243,7 +2361,8 @@ class SuperAdminController extends Controller
         return response()->json([
             'status' => 'success',
             'data' => $this->buildSessionsPayload($request),
-        ]);
+        ])->header('Cache-Control', 'no-store, no-cache, must-revalidate, private')
+          ->header('Pragma', 'no-cache');
     }
 
     public function killSession(Request $request)

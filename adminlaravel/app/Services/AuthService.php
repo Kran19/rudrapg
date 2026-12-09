@@ -56,8 +56,26 @@ class AuthService
             ]);
         }
 
-        // Generate Sanctum Access Token
-        $token = $user->createToken('api_token_'.strtolower($user->role))->plainTextToken;
+        // Generate Sanctum Access Token with real client platform & IP metadata (no schema changes needed)
+        $req = request();
+        $ua = (string) ($req?->userAgent() ?? '');
+        $ip = (string) ($req?->ip() ?? '');
+        $platform = 'Mobile/API Client';
+        if (stripos($ua, 'Dart') !== false) {
+            $platform = 'Android/Flutter App';
+        } elseif (stripos($ua, 'Android') !== false) {
+            $platform = 'Android Web/App';
+        } elseif (stripos($ua, 'iPhone') !== false || stripos($ua, 'iPad') !== false || stripos($ua, 'CFNetwork') !== false) {
+            $platform = 'iOS Device';
+        } elseif (stripos($ua, 'Windows') !== false) {
+            $platform = 'Windows Browser';
+        } elseif (stripos($ua, 'Macintosh') !== false || stripos($ua, 'Mac OS') !== false) {
+            $platform = 'macOS Browser';
+        } elseif (stripos($ua, 'Linux') !== false) {
+            $platform = 'Linux Browser';
+        }
+        $tokenLabel = $ip !== '' ? "{$platform} • {$ip}" : $platform;
+        $token = $user->createToken(substr($tokenLabel, 0, 250))->plainTextToken;
 
         return [
             'user' => $user,
