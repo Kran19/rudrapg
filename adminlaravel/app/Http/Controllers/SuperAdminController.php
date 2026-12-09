@@ -2186,10 +2186,11 @@ class SuperAdminController extends Controller
             if (!$user) {
                 return 'N/A';
             }
-            if ($user->role === 'SUPER_ADMIN') {
+            $normRole = strtoupper(trim((string) ($user->role ?? '')));
+            if ($normRole === 'SUPER_ADMIN') {
                 return 'All Branches';
             }
-            if ($user->role === 'SUB_ADMIN') {
+            if ($normRole === 'SUB_ADMIN') {
                 $names = $user->branches->pluck('name')->filter()->values();
                 return $names->isNotEmpty() ? $names->implode(', ') : 'Unassigned';
             }
@@ -2239,8 +2240,8 @@ class SuperAdminController extends Controller
                 'name' => $user->name,
                 'email' => $user->email ?? 'N/A',
                 'phone' => $user->phone ?? 'N/A',
-                'role' => $user->role,
-                'status' => $user->trashed() ? 'ARCHIVED' : ($user->status ?? 'ACTIVE'),
+                'role' => strtoupper(trim((string) ($user->role ?? ''))),
+                'status' => $user->trashed() ? 'ARCHIVED' : strtoupper(trim((string) ($user->status ?? 'ACTIVE'))),
                 'is_deleted' => $user->trashed(),
                 'branch_name' => $resolveBranchName($user),
                 'device_count' => $deviceCount,
@@ -2281,8 +2282,8 @@ class SuperAdminController extends Controller
                 'user_id' => $ws['user_id'],
                 'user_name' => $u ? $u->name : ('User #' . $ws['user_id']),
                 'user_contact' => $u ? ($u->email ?: ($u->phone ?: 'N/A')) : 'N/A',
-                'user_role' => $u ? $u->role : 'UNKNOWN',
-                'user_status' => $u ? ($u->trashed() ? 'ARCHIVED' : ($u->status ?? 'ACTIVE')) : 'UNKNOWN',
+                'user_role' => $u ? strtoupper(trim((string) ($u->role ?? 'UNKNOWN'))) : 'UNKNOWN',
+                'user_status' => $u ? ($u->trashed() ? 'ARCHIVED' : strtoupper(trim((string) ($u->status ?? 'ACTIVE')))) : 'UNKNOWN',
                 'branch_name' => $resolveBranchName($u),
                 'user_device_count' => $deviceCountByUser[$ws['user_id']] ?? 1,
                 'channel_label' => 'Web Admin Portal',
@@ -2308,8 +2309,8 @@ class SuperAdminController extends Controller
                 'user_id' => $uid,
                 'user_name' => $u ? $u->name : ('User #' . $uid),
                 'user_contact' => $u ? ($u->phone ?: ($u->email ?: 'N/A')) : 'N/A',
-                'user_role' => $u ? $u->role : 'UNKNOWN',
-                'user_status' => $u ? ($u->trashed() ? 'ARCHIVED' : ($u->status ?? 'ACTIVE')) : 'UNKNOWN',
+                'user_role' => $u ? strtoupper(trim((string) ($u->role ?? 'UNKNOWN'))) : 'UNKNOWN',
+                'user_status' => $u ? ($u->trashed() ? 'ARCHIVED' : strtoupper(trim((string) ($u->status ?? 'ACTIVE')))) : 'UNKNOWN',
                 'branch_name' => $resolveBranchName($u),
                 'user_device_count' => $deviceCountByUser[$uid] ?? 1,
                 'channel_label' => 'Mobile App / API',

@@ -126,23 +126,64 @@
         </div>
 
         <div class="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3 mb-4">
-            <input type="text" id="users-search"
-                   class="px-3.5 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm w-full sm:w-72 focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-slate-100"
-                   placeholder="🔍 Search name, email, phone, branch...">
-            <select id="users-role-filter"
-                    class="px-3.5 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                <option value="">All Roles</option>
-                <option value="SUPER_ADMIN">Super Admin</option>
-                <option value="SUB_ADMIN">Sub Admin</option>
-                <option value="STUDENT">Student / Resident</option>
-            </select>
-            <select id="users-device-filter"
-                    class="px-3.5 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                <option value="">All Users</option>
-                <option value="ONLINE">Logged In Only (1+ Devices)</option>
-                <option value="MULTI">Multi-Device (2+ Devices)</option>
-                <option value="OFFLINE">Offline (0 Devices)</option>
-            </select>
+            <div class="relative w-full sm:w-80">
+                <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                    <i class="fa-solid fa-magnifying-glass text-xs"></i>
+                </span>
+                <input type="text" id="users-search"
+                       class="w-full pl-9 pr-8 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-slate-100 placeholder-slate-400"
+                       placeholder="Search name, email, phone, branch...">
+                <button type="button" id="users-search-clear" class="hidden absolute inset-y-0 right-0 pr-3 items-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer" title="Clear search">
+                    <i class="fa-solid fa-xmark text-xs"></i>
+                </button>
+            </div>
+
+            <div class="relative">
+                <select id="users-role-filter"
+                        class="appearance-none w-full sm:w-auto pl-3.5 pr-9 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer">
+                    <option value="">All Roles</option>
+                    <option value="SUPER_ADMIN">Super Admin</option>
+                    <option value="SUB_ADMIN">Sub Admin</option>
+                    <option value="STUDENT">Student / Resident</option>
+                </select>
+                <span class="pointer-events-none absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400">
+                    <i class="fa-solid fa-chevron-down text-[10px]"></i>
+                </span>
+            </div>
+
+            <div class="relative">
+                <select id="users-device-filter"
+                        class="appearance-none w-full sm:w-auto pl-3.5 pr-9 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer">
+                    <option value="">All Users</option>
+                    <option value="ONLINE">Logged In Only (1+ Devices)</option>
+                    <option value="MULTI">Multi-Device (2+ Devices)</option>
+                    <option value="OFFLINE">Offline (0 Devices)</option>
+                    <option value="REMEMBER">Remember-Me Active</option>
+                </select>
+                <span class="pointer-events-none absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400">
+                    <i class="fa-solid fa-chevron-down text-[10px]"></i>
+                </span>
+            </div>
+
+            <div class="relative">
+                <select id="users-branch-filter"
+                        class="appearance-none w-full sm:w-auto pl-3.5 pr-9 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer">
+                    <option value="">All Branches</option>
+                </select>
+                <span class="pointer-events-none absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400">
+                    <i class="fa-solid fa-chevron-down text-[10px]"></i>
+                </span>
+            </div>
+
+            <div class="flex items-center gap-2 sm:ml-auto">
+                <span id="users-filter-count" class="text-xs font-semibold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-900 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 whitespace-nowrap">
+                    Showing {{ count($usersSessions) }} of {{ count($usersSessions) }} users
+                </span>
+                <button type="button" id="users-reset-filters-btn"
+                        class="hidden px-3 py-1.5 text-xs font-bold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-900/30 hover:bg-rose-100 dark:hover:bg-rose-900/50 border border-rose-200 dark:border-rose-800 rounded-xl transition-colors cursor-pointer items-center gap-1 whitespace-nowrap">
+                    <i class="fa-solid fa-rotate-left"></i> Reset
+                </button>
+            </div>
         </div>
 
         <div id="users-sessions-table"></div>
@@ -172,22 +213,52 @@
         </div>
 
         <div class="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3 mb-4">
-            <input type="text" id="sessions-search"
-                   class="px-3.5 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm w-full sm:w-72 focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-slate-100"
-                   placeholder="🔍 Search user, session ID, phone, branch...">
-            <select id="sessions-channel-filter"
-                    class="px-3.5 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                <option value="">All Channels</option>
-                <option value="web">Web Admin Portal</option>
-                <option value="api">Mobile App / API</option>
-            </select>
-            <select id="sessions-role-filter"
-                    class="px-3.5 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                <option value="">All Roles</option>
-                <option value="SUPER_ADMIN">Super Admin</option>
-                <option value="SUB_ADMIN">Sub Admin</option>
-                <option value="STUDENT">Student / Resident</option>
-            </select>
+            <div class="relative w-full sm:w-80">
+                <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                    <i class="fa-solid fa-magnifying-glass text-xs"></i>
+                </span>
+                <input type="text" id="sessions-search"
+                       class="w-full pl-9 pr-8 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-slate-100 placeholder-slate-400"
+                       placeholder="Search user, session ID, phone, device...">
+                <button type="button" id="sessions-search-clear" class="hidden absolute inset-y-0 right-0 pr-3 items-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer" title="Clear search">
+                    <i class="fa-solid fa-xmark text-xs"></i>
+                </button>
+            </div>
+
+            <div class="relative">
+                <select id="sessions-channel-filter"
+                        class="appearance-none w-full sm:w-auto pl-3.5 pr-9 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer">
+                    <option value="">All Channels</option>
+                    <option value="web">Web Admin Portal</option>
+                    <option value="api">Mobile App / API</option>
+                </select>
+                <span class="pointer-events-none absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400">
+                    <i class="fa-solid fa-chevron-down text-[10px]"></i>
+                </span>
+            </div>
+
+            <div class="relative">
+                <select id="sessions-role-filter"
+                        class="appearance-none w-full sm:w-auto pl-3.5 pr-9 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer">
+                    <option value="">All Roles</option>
+                    <option value="SUPER_ADMIN">Super Admin</option>
+                    <option value="SUB_ADMIN">Sub Admin</option>
+                    <option value="STUDENT">Student / Resident</option>
+                </select>
+                <span class="pointer-events-none absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400">
+                    <i class="fa-solid fa-chevron-down text-[10px]"></i>
+                </span>
+            </div>
+
+            <div class="flex items-center gap-2 sm:ml-auto">
+                <span id="sessions-filter-count" class="text-xs font-semibold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-900 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 whitespace-nowrap">
+                    Showing {{ count($activeSessions) }} of {{ count($activeSessions) }} sessions
+                </span>
+                <button type="button" id="sessions-reset-filters-btn"
+                        class="hidden px-3 py-1.5 text-xs font-bold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-900/30 hover:bg-rose-100 dark:hover:bg-rose-900/50 border border-rose-200 dark:border-rose-800 rounded-xl transition-colors cursor-pointer items-center gap-1 whitespace-nowrap">
+                    <i class="fa-solid fa-rotate-left"></i> Reset
+                </button>
+            </div>
         </div>
 
         <div id="live-sessions-table"></div>
@@ -197,16 +268,23 @@
 
 @section('scripts')
 <script>
-    var usersSessionsData = @json($usersSessions);
-    var liveSessionsData = @json($activeSessions);
+    var allUsersData = @json($usersSessions);
+    var allSessionsData = @json($activeSessions);
     var selectedSessionUserId = null;
+    var usersTableReady = false;
+    var sessionsTableReady = false;
+
+    function normalizeRole(role) {
+        return String(role || '').trim().toUpperCase();
+    }
 
     function roleBadgeHtml(role) {
-        if (role === "SUPER_ADMIN") {
+        var r = normalizeRole(role);
+        if (r === "SUPER_ADMIN") {
             return '<span class="bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300 text-[11px] font-bold px-2.5 py-1 rounded-full">Super Admin</span>';
-        } else if (role === "SUB_ADMIN") {
+        } else if (r === "SUB_ADMIN") {
             return '<span class="bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300 text-[11px] font-bold px-2.5 py-1 rounded-full">Sub Admin</span>';
-        } else if (role === "STUDENT") {
+        } else if (r === "STUDENT") {
             return '<span class="bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300 text-[11px] font-bold px-2.5 py-1 rounded-full">Resident</span>';
         }
         return '<span class="bg-slate-100 text-slate-700 text-[11px] font-bold px-2.5 py-1 rounded-full">' + escHtml(role || 'Unknown') + '</span>';
@@ -220,7 +298,7 @@
                 ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300'
                 : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400');
         var label = n === 1 ? '1 Device' : (n + ' Devices');
-        var html = '<span class="' + cls + ' text-xs font-extrabold px-2.5 py-1 rounded-full inline-flex items-center gap-1"><i class="fa-solid fa-laptop-mobile"></i> ' + escHtml(label) + '</span>';
+        var html = '<span class="' + cls + ' text-xs font-extrabold px-2.5 py-1 rounded-full inline-flex items-center gap-1.5"><i class="fa-solid fa-laptop"></i> ' + escHtml(label) + '</span>';
         if (n > 0 && (webCount !== undefined || mobileCount !== undefined)) {
             var parts = [];
             if (Number(webCount || 0) > 0) parts.push(Number(webCount) + ' Web');
@@ -233,7 +311,7 @@
     }
 
     var usersTable = new Tabulator("#users-sessions-table", {
-        data: usersSessionsData,
+        data: allUsersData,
         layout: "fitColumns",
         pagination: "local",
         paginationSize: 10,
@@ -292,7 +370,7 @@
     });
 
     var sessionsTable = new Tabulator("#live-sessions-table", {
-        data: liveSessionsData,
+        data: allSessionsData,
         layout: "fitColumns",
         pagination: "local",
         paginationSize: 15,
@@ -354,40 +432,142 @@
         ]
     });
 
-    function applyUsersFilters() {
-        var searchVal = (document.getElementById("users-search").value || "").toLowerCase().trim();
-        var roleVal = document.getElementById("users-role-filter").value;
-        var devVal = document.getElementById("users-device-filter").value;
+    usersTable.on("tableBuilt", function() {
+        usersTableReady = true;
+        populateBranchFilterOptions(allUsersData);
+        applyUsersFilters(false);
+    });
 
-        usersTable.setFilter(function(data) {
+    sessionsTable.on("tableBuilt", function() {
+        sessionsTableReady = true;
+        applySessionsFilters(false);
+    });
+
+    function populateBranchFilterOptions(usersList) {
+        var select = document.getElementById("users-branch-filter");
+        if (!select) return;
+        var currentVal = select.value;
+        var branchSet = {};
+        (usersList || []).forEach(function(u) {
+            var b = String(u.branch_name || '').trim();
+            if (b && b !== 'N/A') branchSet[b] = true;
+        });
+        var branches = Object.keys(branchSet).sort(function(a, b) { return a.localeCompare(b); });
+        select.innerHTML = '<option value="">All Branches</option>';
+        branches.forEach(function(b) {
+            var opt = document.createElement('option');
+            opt.value = b;
+            opt.textContent = b;
+            select.appendChild(opt);
+        });
+        if (currentVal && branchSet[currentVal]) {
+            select.value = currentVal;
+        }
+    }
+
+    function getFilteredUsers(sourceList) {
+        var searchVal = (document.getElementById("users-search").value || "").toLowerCase().trim();
+        var roleVal = normalizeRole(document.getElementById("users-role-filter").value);
+        var devVal = document.getElementById("users-device-filter").value;
+        var branchVal = (document.getElementById("users-branch-filter").value || "").trim();
+
+        return (sourceList || []).filter(function(data) {
             if (searchVal) {
-                var hay = ((data.name || "") + " " + (data.email || "") + " " + (data.phone || "") + " " + (data.branch_name || "")).toLowerCase();
+                var hay = ((data.name || "") + " " + (data.email || "") + " " + (data.phone || "") + " " + (data.branch_name || "") + " " + (data.role || "") + " " + (data.status || "")).toLowerCase();
                 if (!hay.includes(searchVal)) return false;
             }
-            if (roleVal && data.role !== roleVal) return false;
+            if (roleVal && normalizeRole(data.role) !== roleVal) return false;
+            if (branchVal && String(data.branch_name || "").trim() !== branchVal) return false;
             if (devVal === "ONLINE" && Number(data.device_count || 0) < 1) return false;
             if (devVal === "MULTI" && Number(data.device_count || 0) < 2) return false;
             if (devVal === "OFFLINE" && Number(data.device_count || 0) > 0) return false;
+            if (devVal === "REMEMBER" && !data.has_remember_token) return false;
             return true;
         });
     }
 
-    function applySessionsFilters() {
+    function applyUsersFilters(preservePage) {
+        var searchInput = document.getElementById("users-search");
+        var searchVal = (searchInput.value || "").trim();
+        var roleVal = document.getElementById("users-role-filter").value;
+        var devVal = document.getElementById("users-device-filter").value;
+        var branchVal = document.getElementById("users-branch-filter").value;
+
+        var clearSearchBtn = document.getElementById("users-search-clear");
+        if (clearSearchBtn) {
+            clearSearchBtn.classList.toggle("hidden", !searchVal);
+            clearSearchBtn.classList.toggle("flex", !!searchVal);
+        }
+
+        var hasAnyFilter = !!(searchVal || roleVal || devVal || branchVal);
+        var resetBtn = document.getElementById("users-reset-filters-btn");
+        if (resetBtn) {
+            resetBtn.classList.toggle("hidden", !hasAnyFilter);
+            resetBtn.classList.toggle("inline-flex", hasAnyFilter);
+        }
+
+        var filtered = getFilteredUsers(allUsersData);
+        var countBadge = document.getElementById("users-filter-count");
+        if (countBadge) {
+            countBadge.textContent = "Showing " + filtered.length + " of " + allUsersData.length + " users";
+        }
+
+        if (!usersTableReady) return;
+        var prevPage = preservePage ? (usersTable.getPage() || 1) : 1;
+        usersTable.setData(filtered).then(function() {
+            var maxPage = usersTable.getPageMax() || 1;
+            usersTable.setPage(Math.min(prevPage, maxPage));
+        });
+    }
+
+    function getFilteredSessions(sourceList) {
         var searchVal = (document.getElementById("sessions-search").value || "").toLowerCase().trim();
         var channelVal = document.getElementById("sessions-channel-filter").value;
-        var roleVal = document.getElementById("sessions-role-filter").value;
+        var roleVal = normalizeRole(document.getElementById("sessions-role-filter").value);
 
-        sessionsTable.setFilter(function(data) {
+        return (sourceList || []).filter(function(data) {
             if (selectedSessionUserId !== null && Number(data.user_id) !== Number(selectedSessionUserId)) {
                 return false;
             }
             if (searchVal) {
-                var hay = ((data.user_name || "") + " " + (data.user_contact || "") + " " + (data.display_id || "") + " " + (data.branch_name || "") + " " + (data.device_detail || "")).toLowerCase();
+                var hay = ((data.user_name || "") + " " + (data.user_contact || "") + " " + (data.display_id || "") + " " + (data.branch_name || "") + " " + (data.device_detail || "") + " " + (data.channel_label || "")).toLowerCase();
                 if (!hay.includes(searchVal)) return false;
             }
-            if (channelVal && data.session_type !== channelVal) return false;
-            if (roleVal && data.user_role !== roleVal) return false;
+            if (channelVal && String(data.session_type || "").toLowerCase() !== channelVal) return false;
+            if (roleVal && normalizeRole(data.user_role) !== roleVal) return false;
             return true;
+        });
+    }
+
+    function applySessionsFilters(preservePage) {
+        var searchVal = (document.getElementById("sessions-search").value || "").trim();
+        var channelVal = document.getElementById("sessions-channel-filter").value;
+        var roleVal = document.getElementById("sessions-role-filter").value;
+
+        var clearSearchBtn = document.getElementById("sessions-search-clear");
+        if (clearSearchBtn) {
+            clearSearchBtn.classList.toggle("hidden", !searchVal);
+            clearSearchBtn.classList.toggle("flex", !!searchVal);
+        }
+
+        var hasAnyFilter = !!(searchVal || channelVal || roleVal || selectedSessionUserId !== null);
+        var resetBtn = document.getElementById("sessions-reset-filters-btn");
+        if (resetBtn) {
+            resetBtn.classList.toggle("hidden", !hasAnyFilter);
+            resetBtn.classList.toggle("inline-flex", hasAnyFilter);
+        }
+
+        var filtered = getFilteredSessions(allSessionsData);
+        var countBadge = document.getElementById("sessions-filter-count");
+        if (countBadge) {
+            countBadge.textContent = "Showing " + filtered.length + " of " + allSessionsData.length + " sessions";
+        }
+
+        if (!sessionsTableReady) return;
+        var prevPage = preservePage ? (sessionsTable.getPage() || 1) : 1;
+        sessionsTable.setData(filtered).then(function() {
+            var maxPage = sessionsTable.getPageMax() || 1;
+            sessionsTable.setPage(Math.min(prevPage, maxPage));
         });
     }
 
@@ -397,24 +577,52 @@
         document.getElementById("selected-user-chip-name").textContent = userName;
         chip.classList.remove("hidden");
         chip.classList.add("inline-flex");
-        applySessionsFilters();
+        applySessionsFilters(false);
         document.getElementById("live-sessions-section").scrollIntoView({ behavior: "smooth", block: "start" });
     }
 
-    document.getElementById("clear-user-filter-btn").addEventListener("click", function() {
+    function clearSelectedUserChip() {
         selectedSessionUserId = null;
         var chip = document.getElementById("selected-user-chip");
         chip.classList.add("hidden");
         chip.classList.remove("inline-flex");
-        applySessionsFilters();
+    }
+
+    document.getElementById("clear-user-filter-btn").addEventListener("click", function() {
+        clearSelectedUserChip();
+        applySessionsFilters(false);
     });
 
-    document.getElementById("users-search").addEventListener("input", applyUsersFilters);
-    document.getElementById("users-role-filter").addEventListener("change", applyUsersFilters);
-    document.getElementById("users-device-filter").addEventListener("change", applyUsersFilters);
-    document.getElementById("sessions-search").addEventListener("input", applySessionsFilters);
-    document.getElementById("sessions-channel-filter").addEventListener("change", applySessionsFilters);
-    document.getElementById("sessions-role-filter").addEventListener("change", applySessionsFilters);
+    document.getElementById("users-search").addEventListener("input", function() { applyUsersFilters(false); });
+    document.getElementById("users-search-clear").addEventListener("click", function() {
+        document.getElementById("users-search").value = "";
+        applyUsersFilters(false);
+    });
+    document.getElementById("users-role-filter").addEventListener("change", function() { applyUsersFilters(false); });
+    document.getElementById("users-device-filter").addEventListener("change", function() { applyUsersFilters(false); });
+    document.getElementById("users-branch-filter").addEventListener("change", function() { applyUsersFilters(false); });
+    document.getElementById("users-reset-filters-btn").addEventListener("click", function() {
+        document.getElementById("users-search").value = "";
+        document.getElementById("users-role-filter").value = "";
+        document.getElementById("users-device-filter").value = "";
+        document.getElementById("users-branch-filter").value = "";
+        applyUsersFilters(false);
+    });
+
+    document.getElementById("sessions-search").addEventListener("input", function() { applySessionsFilters(false); });
+    document.getElementById("sessions-search-clear").addEventListener("click", function() {
+        document.getElementById("sessions-search").value = "";
+        applySessionsFilters(false);
+    });
+    document.getElementById("sessions-channel-filter").addEventListener("change", function() { applySessionsFilters(false); });
+    document.getElementById("sessions-role-filter").addEventListener("change", function() { applySessionsFilters(false); });
+    document.getElementById("sessions-reset-filters-btn").addEventListener("click", function() {
+        document.getElementById("sessions-search").value = "";
+        document.getElementById("sessions-channel-filter").value = "";
+        document.getElementById("sessions-role-filter").value = "";
+        clearSelectedUserChip();
+        applySessionsFilters(false);
+    });
 
     document.getElementById("export-users-sessions-csv").addEventListener("click", function() {
         safeCsvDownload(usersTable, "users_logged_in_devices.csv");
@@ -439,10 +647,13 @@
             }
         }
         if (Array.isArray(payload.users)) {
-            usersTable.replaceData(payload.users).then(applyUsersFilters);
+            allUsersData = payload.users;
+            populateBranchFilterOptions(allUsersData);
+            applyUsersFilters(true);
         }
         if (Array.isArray(payload.sessions)) {
-            sessionsTable.replaceData(payload.sessions).then(applySessionsFilters);
+            allSessionsData = payload.sessions;
+            applySessionsFilters(true);
         }
     }
 
