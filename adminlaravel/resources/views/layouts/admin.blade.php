@@ -135,6 +135,14 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
 
     <style>
+        [x-cloak] {
+            display: none !important;
+        }
+        @media (max-width: 1023.98px) {
+            aside[data-mobile-sidebar]:not(.sidebar-open) {
+                transform: translateX(-100%);
+            }
+        }
         body {
             font-family: 'Poppins', 'Inter', sans-serif;
             -webkit-font-smoothing: antialiased;
@@ -273,6 +281,7 @@
 <div class="flex min-h-screen relative">
     <!-- Mobile Sidebar Backdrop Overlay -->
     <div x-show="sidebarOpen" 
+         x-cloak
          x-transition:enter="transition-opacity ease-linear duration-300"
          x-transition:enter-start="opacity-0"
          x-transition:enter-end="opacity-100"
@@ -283,8 +292,9 @@
          class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-40 lg:hidden"></div>
 
     <!-- Sidebar Navigation -->
-    <aside :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'"
-           class="fixed lg:sticky top-0 h-screen inset-y-0 left-0 w-64 bg-slate-900 text-slate-300 z-50 flex flex-col transition-transform duration-300 ease-in-out border-r border-slate-800 shadow-xl lg:shadow-none shrink-0">
+    <aside data-mobile-sidebar
+           :class="{ 'sidebar-open translate-x-0': sidebarOpen, '-translate-x-full': !sidebarOpen }"
+           class="fixed lg:sticky top-0 h-screen inset-y-0 left-0 w-64 bg-slate-900 text-slate-300 z-50 flex flex-col transition-transform duration-300 ease-in-out border-r border-slate-800 shadow-xl lg:shadow-none shrink-0 -translate-x-full lg:translate-x-0">
         
         <!-- Brand Header -->
         <div class="p-5 flex items-center justify-between border-b border-slate-800 shrink-0">
@@ -502,6 +512,7 @@
 
                     <!-- Notifications Drawer -->
                     <div x-show="notificationOpen"
+                         x-cloak
                          x-transition:enter="transition ease-out duration-100"
                          x-transition:enter-start="transform opacity-0 scale-95"
                          x-transition:enter-end="transform opacity-100 scale-100"
@@ -562,6 +573,7 @@
 
                     <!-- Dropdown Menu -->
                     <div x-show="profileDropdownOpen" 
+                         x-cloak
                          x-transition:enter="transition ease-out duration-100"
                          x-transition:enter-start="transform opacity-0 scale-95"
                          x-transition:enter-end="transform opacity-100 scale-100"
