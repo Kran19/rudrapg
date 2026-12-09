@@ -497,7 +497,7 @@ class HomeDashboardScreen extends ConsumerWidget {
             stepNumber: 2,
             title: 'KYC Document Verification',
             subtitle: resident.isKycApproved
-                ? 'Aadhaar & PAN verified by Branch Admin ✓'
+                ? 'Aadhaar & Secondary ID verified by Branch Admin ✓'
                 : 'Branch Manager is reviewing your identity documents',
             isCompleted: resident.isKycApproved,
             isActive: !resident.isKycApproved,

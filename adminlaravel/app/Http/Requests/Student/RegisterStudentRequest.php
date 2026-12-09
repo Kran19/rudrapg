@@ -39,6 +39,10 @@ class RegisterStudentRequest extends FormRequest
         if ($this->has('pan_number') && !empty($this->pan_number)) {
             $this->merge(['pan_number' => strtoupper(trim($this->pan_number))]);
         }
+
+        if ($this->has('secondary_id_type') && !empty($this->secondary_id_type)) {
+            $this->merge(['secondary_id_type' => strtoupper(trim($this->secondary_id_type))]);
+        }
     }
 
     public function rules(): array
@@ -50,7 +54,8 @@ class RegisterStudentRequest extends FormRequest
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'password' => ['required', 'string', 'min:6'],
             'aadhaar_number' => ['required', 'string', 'min:8', 'max:20'],
-            'pan_number' => ['nullable', 'string', 'min:8', 'max:20'],
+            'secondary_id_type' => ['nullable', 'string', 'in:PAN_CARD,ELECTION_CARD,DRIVING_LICENSE'],
+            'pan_number' => ['nullable', 'string', 'min:6', 'max:30'],
             'parent_name' => ['required', 'string', 'min:3', 'max:255'],
             'parent_phone' => ['required', 'string', 'regex:/^[6-9]\d{9}$/'],
             'joining_date' => ['nullable', 'date'],

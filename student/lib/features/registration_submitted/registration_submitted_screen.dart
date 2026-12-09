@@ -8,8 +8,26 @@ import '../login/login_screen.dart';
 
 class RegistrationSubmittedScreen extends StatelessWidget {
   final String appReference;
+  final String? branchName;
+  final String? branchCode;
   
-  const RegistrationSubmittedScreen({super.key, required this.appReference});
+  const RegistrationSubmittedScreen({
+    super.key,
+    required this.appReference,
+    this.branchName,
+    this.branchCode,
+  });
+
+  String get _displayBranch {
+    final name = branchName?.trim() ?? '';
+    final code = branchCode?.trim() ?? '';
+    if (name.isNotEmpty && code.isNotEmpty) {
+      return name.toLowerCase() == code.toLowerCase() ? name : '$name ($code)';
+    }
+    if (name.isNotEmpty) return name;
+    if (code.isNotEmpty) return code;
+    return 'Verified Branch';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -70,7 +88,7 @@ class RegistrationSubmittedScreen extends StatelessWidget {
                                 const Divider(height: 24),
                                 _buildSummaryRow(
                                   label: 'Selected Branch:',
-                                  value: 'Naroda Branch (PG-NRD-01)',
+                                  value: _displayBranch,
                                   isBold: false,
                                 ),
                                 const Divider(height: 24),

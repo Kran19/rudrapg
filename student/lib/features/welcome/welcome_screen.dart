@@ -4,14 +4,18 @@ import '../../core/constants/app_spacing.dart';
 import '../../core/constants/app_typography.dart';
 import '../../core/widgets/custom_button.dart';
 import '../login/login_screen.dart';
+import '../qr_scanner/qr_scanner_gate_screen.dart';
 import '../student_registration/student_registration_screen.dart';
 
 class WelcomeScreen extends StatelessWidget {
-  const WelcomeScreen({super.key});
+  final Map<String, dynamic>? verifiedBranch;
+  const WelcomeScreen({super.key, this.verifiedBranch});
 
   @override
   Widget build(BuildContext context) {
     final padding = AppSpacing.responsivePagePadding(context);
+    final branchName = verifiedBranch?['name']?.toString().trim();
+    final hasBranch = branchName != null && branchName.isNotEmpty;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -92,12 +96,14 @@ class WelcomeScreen extends StatelessWidget {
 
                             // Welcome Heading
                             Text(
-                              'Welcome to\nNaroda Branch',
+                              hasBranch ? 'Welcome to\n$branchName' : 'Welcome to\nRudra Group PG',
                               style: AppTypography.displayLarge,
                             ),
                             const SizedBox(height: AppSpacing.sm),
                             Text(
-                              'You have scanned the physical QR code at Rudra Group PG (Naroda Branch). Submit your resident registration details below for manager verification & bed allocation.',
+                              hasBranch
+                                  ? 'You have scanned the physical QR code at $branchName. Submit your resident registration details below for manager verification & bed allocation.'
+                                  : 'Scan the official reception QR standee at your Rudra Group PG branch to begin resident registration for manager verification & bed allocation.',
                               style: AppTypography.bodyLarge.copyWith(
                                 color: AppColors.textSecondary,
                                 height: 1.5,
@@ -108,11 +114,15 @@ class WelcomeScreen extends StatelessWidget {
 
                             // Primary Registration Button
                             CustomButton(
-                              text: 'Register For Naroda Branch',
-                              icon: Icons.assignment_outlined,
+                              text: hasBranch ? 'Register For $branchName' : 'Scan Branch QR to Register',
+                              icon: hasBranch ? Icons.assignment_outlined : Icons.qr_code_scanner_rounded,
                               onPressed: () {
                                 Navigator.of(context).push(
-                                  MaterialPageRoute(builder: (context) => const StudentRegistrationScreen()),
+                                  MaterialPageRoute(
+                                    builder: (context) => hasBranch
+                                        ? StudentRegistrationScreen(verifiedBranch: verifiedBranch)
+                                        : const QRScannerGateScreen(),
+                                  ),
                                 );
                               },
                             ),

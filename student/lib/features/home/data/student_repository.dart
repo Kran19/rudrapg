@@ -68,6 +68,8 @@ class StudentRepository {
           email: studentData['email'] ?? '',
           aadhaarNumber: studentData['aadhaar_number'] ?? '',
           panNumber: studentData['pan_number'] ?? '',
+          secondaryIdType: studentData['secondary_id_type']?.toString() ?? '',
+          secondaryIdLabel: studentData['secondary_id_label']?.toString() ?? 'PAN / Election Card / DL',
           parentName: studentData['parent_name'] ?? '',
           parentPhone: studentData['parent_phone'] ?? '',
           emergencyContact: studentData['emergency_contact'] ?? studentData['parent_phone'] ?? '',

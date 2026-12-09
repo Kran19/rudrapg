@@ -5,6 +5,8 @@ class ResidentModel {
   final String email;
   final String aadhaarNumber;
   final String panNumber;
+  final String secondaryIdType;
+  final String secondaryIdLabel;
   final String parentName;
   final String parentPhone;
   final String emergencyContact;
@@ -39,6 +41,8 @@ class ResidentModel {
     this.email = '',
     required this.aadhaarNumber,
     required this.panNumber,
+    this.secondaryIdType = '',
+    this.secondaryIdLabel = 'PAN / Election Card / DL',
     this.parentName = '',
     this.parentPhone = '',
     this.emergencyContact = '',

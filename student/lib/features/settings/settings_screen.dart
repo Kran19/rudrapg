@@ -58,7 +58,7 @@ class SettingsScreen extends ConsumerWidget {
                           'Privacy Policy',
                           'Rudra PG Privacy Policy (Operated by Emperor Smart Solutions)\n\n'
                           '1. Information We Collect:\n'
-                          'We collect personal identification details (Full Name, Mobile Number, Email, Aadhaar, PAN) and KYC document images strictly for resident verification, statutory police tenant compliance, and hostel stay operations.\n\n'
+                          'We collect personal identification details (Full Name, Mobile Number, Email, Aadhaar, PAN / Election Card / Driving License) and KYC document images strictly for resident verification, statutory police tenant compliance, and hostel stay operations.\n\n'
                           '2. Camera Permission Usage:\n'
                           'Camera access is used only in the foreground when you scan a Branch Reception QR code, capture an electricity sub-meter photo, or photograph KYC/payment proof documents.\n\n'
                           '3. Data Storage & Security:\n'

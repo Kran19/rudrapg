@@ -9,7 +9,7 @@
          lightboxSrc: '', 
          lightboxTitle: '', 
          kycModalOpen: false,
-         kycModalData: { name: '', profile_photo: '', aadhaar_front: '', aadhaar_back: '', pan_card: '' },
+         kycModalData: { name: '', profile_photo: '', aadhaar_front: '', aadhaar_back: '', pan_card: '', secondary_id_label: 'PAN / Election Card / DL' },
          editStudentModalOpen: false, 
          editForm: { 
              db_id: '', 
@@ -168,8 +168,8 @@
                         <input type="text" name="aadhaar_number" x-model="editForm.aadhaar_number" placeholder="12-digit Aadhaar" class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none text-slate-900 dark:text-slate-100 font-mono">
                     </div>
                     <div>
-                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">PAN Card No.</label>
-                        <input type="text" name="pan_number" x-model="editForm.pan_number" placeholder="10-digit PAN" class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none text-slate-900 dark:text-slate-100 uppercase font-mono">
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">PAN / Election Card / DL No.</label>
+                        <input type="text" name="pan_number" x-model="editForm.pan_number" placeholder="PAN, Voter ID, or DL No." class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none text-slate-900 dark:text-slate-100 uppercase font-mono">
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">KYC Status</label>
@@ -346,16 +346,16 @@
                     </div>
                 </div>
 
-                <!-- PAN Card -->
+                <!-- Secondary ID (PAN / Election Card / DL) -->
                 <div class="border border-slate-200 dark:border-slate-700 rounded-xl p-3.5 bg-slate-50 dark:bg-slate-900 flex flex-col justify-between h-56 shadow-xs">
                     <div class="flex justify-between items-center mb-2">
-                        <span class="text-xs font-bold text-slate-800 dark:text-slate-250">PAN Card Attachment</span>
+                        <span class="text-xs font-bold text-slate-800 dark:text-slate-250" x-text="(kycModalData.secondary_id_label || 'PAN / Election Card / DL') + ' Attachment'"></span>
                         <span class="bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-400 text-[10px] font-bold px-2 py-0.5 rounded-full">Required</span>
                     </div>
                     <div class="flex-1 rounded-lg overflow-hidden border border-slate-200 dark:border-slate-800 relative bg-white dark:bg-slate-950 flex items-center justify-center h-36">
                         <template x-if="kycModalData.pan_card">
                             <img :src="kycModalData.pan_card" class="w-full h-full object-contain cursor-zoom-in hover:scale-105 transition-transform" 
-                                 @click="window.dispatchEvent(new CustomEvent('open-lightbox', { detail: { src: kycModalData.pan_card, title: 'PAN Card - ' + kycModalData.name } }))">
+                                 @click="window.dispatchEvent(new CustomEvent('open-lightbox', { detail: { src: kycModalData.pan_card, title: (kycModalData.secondary_id_label || 'Secondary ID') + ' - ' + kycModalData.name } }))">
                         </template>
                         <template x-if="!kycModalData.pan_card">
                             <div class="text-slate-400 text-xs italic">Not Uploaded</div>
@@ -428,7 +428,8 @@
                         profile_photo: data.profile_photo,
                         aadhaar_front: data.aadhaar_front,
                         aadhaar_back: data.aadhaar_back,
-                        pan_card: data.pan_card
+                        pan_card: data.pan_card,
+                        secondary_id_label: data.secondary_id_label || 'PAN / Election Card / DL'
                     } }));
                 } else if (e.target.classList.contains('edit-student-btn') || e.target.closest('.edit-student-btn')) {
                     window.dispatchEvent(new CustomEvent('open-edit-student-modal', { detail: data }));

@@ -95,7 +95,7 @@
                     <div class="flex items-center justify-between gap-4">
                         <div class="flex-1 min-w-0 pr-2">
                             <h4 class="text-xs font-bold text-slate-800 dark:text-slate-200">KYC & Document Review</h4>
-                            <p class="text-[11px] text-slate-500 dark:text-slate-400">Verify candidate identification proofs (Aadhaar & PAN cards).</p>
+                            <p class="text-[11px] text-slate-500 dark:text-slate-400">Verify candidate identification proofs (Aadhaar &amp; PAN / Election Card / DL).</p>
                         </div>
                         <a href="{{ route('sub_admin.verifications') }}" class="w-32 shrink-0 bg-blue-50 hover:bg-blue-600 hover:text-white dark:bg-blue-950/60 dark:hover:bg-blue-600 text-blue-700 dark:text-blue-300 dark:hover:text-white border border-blue-200/60 dark:border-blue-800/60 text-xs font-bold py-2 px-3 rounded-xl transition-all flex items-center justify-center gap-1.5 shadow-xs whitespace-nowrap">
                             <i class="fa-solid fa-clipboard-check"></i> Audit KYC

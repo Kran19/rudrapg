@@ -24,7 +24,7 @@ class DocumentsScreen extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.md),
           _buildDocTile(
-            title: 'PAN Card Copy',
+            title: 'PAN / Election Card / DL Copy',
             subtitle: 'Uploaded on 01 Aug 2026 • Verified',
             icon: Icons.credit_card_rounded,
             isVerified: true,

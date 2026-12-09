@@ -56,6 +56,51 @@ class _StudentRegistrationScreenState
 
   XFile? _panCard;
   Uint8List? _panCardBytes;
+  String _selectedSecondaryIdType = 'PAN_CARD';
+
+  String get _secondaryIdLabel {
+    switch (_selectedSecondaryIdType) {
+      case 'ELECTION_CARD':
+        return 'Election Card (Voter ID)';
+      case 'DRIVING_LICENSE':
+        return 'Driving License (DL)';
+      default:
+        return 'PAN Card';
+    }
+  }
+
+  String get _secondaryIdFieldLabel {
+    switch (_selectedSecondaryIdType) {
+      case 'ELECTION_CARD':
+        return 'Election Card (Voter ID) Number';
+      case 'DRIVING_LICENSE':
+        return 'Driving License (DL) Number';
+      default:
+        return 'PAN Card Number';
+    }
+  }
+
+  String get _secondaryIdHint {
+    switch (_selectedSecondaryIdType) {
+      case 'ELECTION_CARD':
+        return 'Voter ID / EPIC No. (e.g. ABC1234567)';
+      case 'DRIVING_LICENSE':
+        return 'DL Number (e.g. GJ0120201234567)';
+      default:
+        return '10-character PAN (e.g. ABCDE1234F)';
+    }
+  }
+
+  IconData get _secondaryIdIcon {
+    switch (_selectedSecondaryIdType) {
+      case 'ELECTION_CARD':
+        return Icons.how_to_vote_rounded;
+      case 'DRIVING_LICENSE':
+        return Icons.directions_car_rounded;
+      default:
+        return Icons.credit_card_rounded;
+    }
+  }
 
   XFile? _meterPhoto;
   Uint8List? _meterPhotoBytes;
@@ -270,7 +315,7 @@ class _StudentRegistrationScreenState
     final phoneDigits = _phoneController.text.trim();
     final parentPhoneDigits = _parentPhoneController.text.trim();
     final aadhaarDigits = _aadhaarController.text.replaceAll(RegExp(r'\D'), '');
-    final panCode = _panController.text.trim().toUpperCase();
+    final secondaryIdCode = _panController.text.trim().toUpperCase();
 
     if (_fullNameController.text.trim().length < 3) {
       _showError('Please enter your full legal name (min 3 characters).');
@@ -300,12 +345,28 @@ class _StudentRegistrationScreenState
       _showError('Please enter a valid 12-digit Aadhaar card number.');
       return;
     }
-    if (panCode.isNotEmpty &&
-        !RegExp(r'^[A-Z]{5}[0-9]{4}[A-Z]{1}$').hasMatch(panCode)) {
-      _showError(
-        'Please enter a valid 10-character PAN Card number (e.g. ABCDE1234F).',
-      );
-      return;
+    if (secondaryIdCode.isNotEmpty) {
+      if (_selectedSecondaryIdType == 'PAN_CARD' &&
+          !RegExp(r'^[A-Z]{5}[0-9]{4}[A-Z]{1}$').hasMatch(secondaryIdCode)) {
+        _showError(
+          'Please enter a valid 10-character PAN Card number (e.g. ABCDE1234F).',
+        );
+        return;
+      }
+      if (_selectedSecondaryIdType == 'ELECTION_CARD' &&
+          !RegExp(r'^[A-Z0-9/\-]{6,20}$').hasMatch(secondaryIdCode)) {
+        _showError(
+          'Please enter a valid Election Card (Voter ID) number (e.g. ABC1234567).',
+        );
+        return;
+      }
+      if (_selectedSecondaryIdType == 'DRIVING_LICENSE' &&
+          !RegExp(r'^[A-Z0-9\-\s]{8,25}$').hasMatch(secondaryIdCode)) {
+        _showError(
+          'Please enter a valid Driving License (DL) number (e.g. GJ0120201234567).',
+        );
+        return;
+      }
     }
     if (_parentNameController.text.trim().length < 3) {
       _showError('Please enter parent or guardian name.');
@@ -338,7 +399,7 @@ class _StudentRegistrationScreenState
       return;
     }
     if (_panCardBytes == null) {
-      _showError('Please upload your PAN Card Attachment.');
+      _showError('Please upload your $_secondaryIdLabel Attachment.');
       return;
     }
 
@@ -346,7 +407,11 @@ class _StudentRegistrationScreenState
 
     try {
       final branchCode =
-          widget.verifiedBranch?['code']?.toString() ?? 'PG-NRD-01';
+          widget.verifiedBranch?['code']?.toString().trim() ?? '';
+      if (branchCode.isEmpty) {
+        _showError('Branch QR information is missing. Please go back and scan your branch QR code again.');
+        return;
+      }
       final formData = FormData.fromMap({
         'branch_code': branchCode,
         'full_name': _fullNameController.text.trim(),
@@ -354,7 +419,8 @@ class _StudentRegistrationScreenState
         'email': _emailController.text.trim(),
         'password': password,
         'aadhaar_number': aadhaarDigits,
-        'pan_number': panCode,
+        'secondary_id_type': _selectedSecondaryIdType,
+        'pan_number': secondaryIdCode,
         'parent_name': _parentNameController.text.trim(),
         'parent_phone': parentPhoneDigits,
         'joining_date': "${_joiningDate.year}-${_joiningDate.month.toString().padLeft(2, '0')}-${_joiningDate.day.toString().padLeft(2, '0')}",
@@ -404,7 +470,7 @@ class _StudentRegistrationScreenState
             'pan_card',
             MultipartFile.fromBytes(
               _panCardBytes!,
-              filename: 'pan_card.jpg',
+              filename: '${_selectedSecondaryIdType.toLowerCase()}.jpg',
               contentType: MediaType('image', 'jpeg'),
             ),
           ),
@@ -429,8 +495,11 @@ class _StudentRegistrationScreenState
       if (mounted) {
         Navigator.of(context).pushReplacement(
           MaterialPageRoute(
-            builder: (context) =>
-                RegistrationSubmittedScreen(appReference: appReference),
+            builder: (context) => RegistrationSubmittedScreen(
+              appReference: appReference,
+              branchName: widget.verifiedBranch?['name']?.toString(),
+              branchCode: branchCode,
+            ),
           ),
         );
       }
@@ -463,11 +532,15 @@ class _StudentRegistrationScreenState
   @override
   Widget build(BuildContext context) {
     final bName =
-        widget.verifiedBranch?['name']?.toString() ?? 'Naroda Main Branch';
-    final bCode = widget.verifiedBranch?['code']?.toString() ?? 'PG-NRD-01';
+        widget.verifiedBranch?['name']?.toString().trim().isNotEmpty == true
+            ? widget.verifiedBranch!['name'].toString().trim()
+            : 'Selected Branch';
+    final bCode =
+        widget.verifiedBranch?['code']?.toString().trim().isNotEmpty == true
+            ? widget.verifiedBranch!['code'].toString().trim()
+            : 'N/A';
     final bAddress =
-        widget.verifiedBranch?['address']?.toString() ??
-        '102, Main Highway Road, Naroda';
+        widget.verifiedBranch?['address']?.toString().trim() ?? '';
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -653,10 +726,12 @@ class _StudentRegistrationScreenState
                 ],
               ),
               const SizedBox(height: AppSpacing.md),
+              _buildSecondaryIdTypeSelector(),
+              const SizedBox(height: AppSpacing.md),
               CustomTextField(
-                label: 'PAN Card Number',
-                hint: '10-character PAN (e.g. ABCDE1234F)',
-                prefixIcon: Icons.credit_card_rounded,
+                label: _secondaryIdFieldLabel,
+                hint: _secondaryIdHint,
+                prefixIcon: _secondaryIdIcon,
                 controller: _panController,
                 textCapitalization: TextCapitalization.characters,
               ),
@@ -746,12 +821,12 @@ class _StudentRegistrationScreenState
               ),
               const SizedBox(height: AppSpacing.md),
               _buildUploadCard(
-                title: 'PAN Card Attachment',
+                title: '$_secondaryIdLabel Attachment',
                 file: _panCard,
                 bytes: _panCardBytes,
-                icon: Icons.badge_rounded,
+                icon: _secondaryIdIcon,
                 onTap: () => _showPickerModal(
-                  'PAN Card',
+                  _secondaryIdLabel,
                   _panCard,
                   _panCardBytes,
                   (img, bytes) {
@@ -818,6 +893,66 @@ class _StudentRegistrationScreenState
   ),
 );
 }
+
+  Widget _buildSecondaryIdTypeSelector() {
+    const options = [
+      ('PAN_CARD', 'PAN Card', Icons.credit_card_rounded),
+      ('ELECTION_CARD', 'Election Card', Icons.how_to_vote_rounded),
+      ('DRIVING_LICENSE', 'Driving License', Icons.directions_car_rounded),
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Secondary ID Proof (Select One)',
+          style: AppTypography.titleSmall.copyWith(color: AppColors.textPrimary),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: options.map((opt) {
+            final value = opt.$1;
+            final label = opt.$2;
+            final icon = opt.$3;
+            final isSelected = _selectedSecondaryIdType == value;
+            return ChoiceChip(
+              avatar: Icon(
+                icon,
+                size: 16,
+                color: isSelected ? Colors.white : AppColors.primary,
+              ),
+              label: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: isSelected ? Colors.white : AppColors.textPrimary,
+                ),
+              ),
+              selected: isSelected,
+              selectedColor: AppColors.primary,
+              backgroundColor: Colors.white,
+              checkmarkColor: Colors.white,
+              showCheckmark: false,
+              side: BorderSide(
+                color: isSelected ? AppColors.primary : AppColors.divider,
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+              onSelected: (_) {
+                setState(() {
+                  _selectedSecondaryIdType = value;
+                });
+              },
+            );
+          }).toList(),
+        ),
+      ],
+    );
+  }
 
   Widget _buildUploadCard({
     required String title,

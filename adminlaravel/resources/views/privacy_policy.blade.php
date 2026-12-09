@@ -68,7 +68,7 @@
                     <p class="mb-3">When residents register for accommodation or use the Rudra PG application, we collect only the data strictly required for hostel stay operations and Indian statutory tenant verification:</p>
                     <ul class="list-disc list-inside space-y-1.5 pl-2 text-slate-700">
                         <li><strong>Personal Identification:</strong> Full legal name, mobile phone number, email address, passport-style profile photograph, and permanent residential address.</li>
-                        <li><strong>Government Identity &amp; KYC Documents:</strong> Aadhaar number, PAN number (optional), and identity document images uploaded voluntarily during resident onboarding for mandatory PG verification and local police tenant register compliance.</li>
+                        <li><strong>Government Identity &amp; KYC Documents:</strong> Aadhaar number, secondary government ID number (PAN, Election Card, or Driving License — optional), and identity document images uploaded voluntarily during resident onboarding for mandatory PG verification and local police tenant register compliance.</li>
                         <li><strong>Emergency Guardian Details:</strong> Parent or guardian full name and phone number for emergency contact.</li>
                         <li><strong>Stay &amp; Room Allocation Data:</strong> Assigned PG branch, room number, bed code, joining date, monthly rent, and security deposit ledger.</li>
                         <li><strong>Electricity Sub-Meter Records:</strong> Monthly sub-meter readings (kWh) and meter photographs submitted for transparent utility billing.</li>

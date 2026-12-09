@@ -73,7 +73,16 @@ class StudentService
                 StudentDocument::create(['student_id' => $student->id, 'doc_type' => 'AADHAAR_BACK', 'file_path' => $data['aadhaar_back_path']]);
             }
             if (!empty($data['pan_card_path'])) {
-                StudentDocument::create(['student_id' => $student->id, 'doc_type' => 'PAN_CARD', 'file_path' => $data['pan_card_path']]);
+                $allowedSecondaryTypes = ['PAN_CARD', 'ELECTION_CARD', 'DRIVING_LICENSE'];
+                $secondaryDocType = strtoupper((string) ($data['secondary_id_type'] ?? 'PAN_CARD'));
+                if (!in_array($secondaryDocType, $allowedSecondaryTypes, true)) {
+                    $secondaryDocType = 'PAN_CARD';
+                }
+                StudentDocument::create([
+                    'student_id' => $student->id,
+                    'doc_type' => $secondaryDocType,
+                    'file_path' => $data['pan_card_path'],
+                ]);
             }
             if (!empty($meterPhotoPath)) {
                 StudentDocument::create(['student_id' => $student->id, 'doc_type' => 'INITIAL_METER_PHOTO', 'file_path' => $meterPhotoPath]);

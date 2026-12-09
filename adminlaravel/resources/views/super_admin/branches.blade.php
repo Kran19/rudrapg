@@ -205,8 +205,8 @@
                 </button>
             </div>
             
-            <h4 class="font-bold text-lg text-slate-900 dark:text-slate-100" x-text="qrBranchName">Naroda Branch</h4>
-            <p class="text-xs text-slate-500 dark:text-slate-400 font-mono" x-text="qrBranchCode">PG-NRD-01</p>
+            <h4 class="font-bold text-lg text-slate-900 dark:text-slate-100" x-text="qrBranchName"></h4>
+            <p class="text-xs text-slate-500 dark:text-slate-400 font-mono" x-text="qrBranchCode"></p>
 
             <div class="bg-white p-3 rounded-2xl border border-slate-200 dark:border-slate-700 my-4 inline-block shadow-md">
                 <img :src="'https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=' + encodeURIComponent(qrBranchCode)" 

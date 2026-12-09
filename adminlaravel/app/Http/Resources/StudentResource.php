@@ -24,6 +24,17 @@ class StudentResource extends JsonResource
         $managerName = ($branch && !empty($branch->manager_name)) ? $branch->manager_name : ($branch?->subAdmins()->first()?->name ?? 'Branch Manager');
         $managerPhone = ($branch && !empty($branch->manager_phone)) ? $branch->manager_phone : ($branch?->subAdmins()->first()?->phone ?? ($branch?->phone ?? 'N/A'));
 
+        $secondaryDoc = $this->relationLoaded('documents')
+            ? $this->documents->first(fn ($doc) => in_array($doc->doc_type, ['PAN_CARD', 'ELECTION_CARD', 'DRIVING_LICENSE'], true))
+            : null;
+        $secondaryIdType = $secondaryDoc?->doc_type;
+        $secondaryIdLabel = match ($secondaryIdType) {
+            'ELECTION_CARD' => 'Election Card (Voter ID)',
+            'DRIVING_LICENSE' => 'Driving License (DL)',
+            'PAN_CARD' => 'PAN Card',
+            default => 'PAN / Election Card / DL',
+        };
+
         return [
             'id' => $this->id,
             'app_reference' => $this->app_reference,
@@ -32,6 +43,8 @@ class StudentResource extends JsonResource
             'email' => $this->email,
             'aadhaar_number' => $this->aadhaar_number,
             'pan_number' => $this->pan_number,
+            'secondary_id_type' => $secondaryIdType,
+            'secondary_id_label' => $secondaryIdLabel,
             'parent_name' => $this->parent_name,
             'parent_phone' => $this->parent_phone,
             'emergency_contact' => $this->emergency_contact,

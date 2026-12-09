@@ -151,7 +151,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     const Divider(height: 20),
                     _buildInfoTile(icon: Icons.badge_outlined, label: 'Aadhaar Number', value: resident.aadhaarNumber),
                     const Divider(height: 20),
-                    _buildInfoTile(icon: Icons.credit_card_rounded, label: 'PAN Card Number', value: resident.panNumber),
+                    _buildInfoTile(
+                      icon: Icons.credit_card_rounded,
+                      label: resident.secondaryIdLabel.isNotEmpty
+                          ? '${resident.secondaryIdLabel} Number'
+                          : 'PAN / Election Card / DL Number',
+                      value: resident.panNumber.isNotEmpty ? resident.panNumber : 'N/A',
+                    ),
                   ],
                 ),
               ),
@@ -502,7 +508,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     controller: panCtrl,
                     textCapitalization: TextCapitalization.characters,
                     decoration: const InputDecoration(
-                      labelText: 'PAN Card Number',
+                      labelText: 'PAN / Election Card / DL Number',
+                      hintText: 'PAN, Voter ID, or Driving License No.',
                       prefixIcon: Icon(Icons.credit_card_rounded, size: 20),
                     ),
                   ),

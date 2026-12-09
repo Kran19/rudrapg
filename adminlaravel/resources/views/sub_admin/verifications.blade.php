@@ -33,7 +33,7 @@
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
             <h3 class="text-lg font-bold text-slate-900 dark:text-slate-100">Student Booking Approval Queue</h3>
-            <p class="text-xs text-slate-500 dark:text-slate-400">Verify student Aadhaar/PAN documents and offline payment proofs before bed allocation.</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Verify student Aadhaar &amp; secondary ID (PAN / Election Card / DL) documents and offline payment proofs before bed allocation.</p>
         </div>
     </div>
 
@@ -139,7 +139,7 @@
                             <span class="font-semibold text-slate-800 dark:text-slate-200" x-text="activeStudent.aadhaar"></span>
                         </div>
                         <div class="flex justify-between">
-                            <span class="text-slate-500 dark:text-slate-400 font-medium">PAN No:</span>
+                            <span class="text-slate-500 dark:text-slate-400 font-medium" x-text="(activeStudent.secondary_id_label || 'PAN / Election Card / DL') + ' No:'"></span>
                             <span class="font-semibold text-slate-800 dark:text-slate-200" x-text="activeStudent.pan"></span>
                         </div>
                     </div>
@@ -353,9 +353,9 @@
                         </div>
 
                         <div>
-                            <label class="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase mb-1">PAN Card Attachment</label>
+                            <label class="block text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase mb-1" x-text="(activeStudent.secondary_id_label || 'PAN / Election Card / DL') + ' Attachment'"></label>
                             <div class="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-1 text-center relative group cursor-pointer overflow-hidden"
-                                 @click="activeStudent.pan_card && $dispatch('open-lightbox', { src: activeStudent.pan_card, title: 'PAN Card - ' + activeStudent.student_name })">
+                                 @click="activeStudent.pan_card && $dispatch('open-lightbox', { src: activeStudent.pan_card, title: (activeStudent.secondary_id_label || 'Secondary ID') + ' - ' + activeStudent.student_name })">
                                 <template x-if="activeStudent.pan_card">
                                     <div class="relative">
                                         <img :src="activeStudent.pan_card" 

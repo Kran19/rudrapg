@@ -404,10 +404,10 @@
                             </div>
                         </template>
                         <template x-if="dossierData.pan_card">
-                            <div @click="$dispatch('open-lightbox', { src: dossierData.pan_card, title: 'PAN Card - ' + dossierData.full_name })" 
+                            <div @click="$dispatch('open-lightbox', { src: dossierData.pan_card, title: (dossierData.secondary_id_label || 'Secondary ID') + ' - ' + dossierData.full_name })" 
                                  class="cursor-pointer group text-center">
                                 <img :src="dossierData.pan_card" class="w-full h-16 object-cover rounded-xl border border-slate-200 dark:border-slate-700 group-hover:opacity-80 transition-opacity">
-                                <span class="text-[10px] text-slate-500 mt-1 block">PAN Card</span>
+                                <span class="text-[10px] text-slate-500 mt-1 block" x-text="dossierData.secondary_id_label || 'PAN / Voter ID / DL'"></span>
                             </div>
                         </template>
                     </div>

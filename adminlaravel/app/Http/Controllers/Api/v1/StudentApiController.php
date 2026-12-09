@@ -75,7 +75,7 @@ class StudentApiController extends Controller
             'parent_phone' => ['nullable', 'string'],
             'emergency_contact' => ['nullable', 'string'],
             'current_address' => ['nullable', 'string'],
-            'pan_number' => ['nullable', 'string', 'max:20'],
+            'pan_number' => ['nullable', 'string', 'max:30'],
         ]);
 
         $student->update($validated);

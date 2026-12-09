@@ -110,6 +110,26 @@ class SubAdminController extends Controller
             || \Illuminate\Support\Facades\Storage::disk('public')->exists($cleanPath);
     }
 
+    protected function findSecondaryIdDocument($documents): ?StudentDocument
+    {
+        if (!$documents) {
+            return null;
+        }
+        return $documents->first(function ($doc) {
+            return in_array($doc->doc_type, ['PAN_CARD', 'ELECTION_CARD', 'DRIVING_LICENSE'], true);
+        });
+    }
+
+    protected function formatSecondaryIdLabel(?StudentDocument $doc): string
+    {
+        return match ($doc?->doc_type) {
+            'ELECTION_CARD' => 'Election Card (Voter ID)',
+            'DRIVING_LICENSE' => 'Driving License (DL)',
+            'PAN_CARD' => 'PAN Card',
+            default => 'PAN / Election Card / DL',
+        };
+    }
+
     protected function formatDocumentUrl(?StudentDocument $doc): ?string
     {
         if (!$doc || !$this->storedFileExists($doc->file_path)) {
@@ -313,7 +333,7 @@ class SubAdminController extends Controller
                 $profilePhotoDoc = $student ? $student->documents->firstWhere('doc_type', 'PROFILE_PHOTO') : null;
                 $aadhaarFrontDoc = $student ? $student->documents->firstWhere('doc_type', 'AADHAAR_FRONT') : null;
                 $aadhaarBackDoc = $student ? $student->documents->firstWhere('doc_type', 'AADHAAR_BACK') : null;
-                $panCardDoc = $student ? $student->documents->firstWhere('doc_type', 'PAN_CARD') : null;
+                $panCardDoc = $student ? $this->findSecondaryIdDocument($student->documents) : null;
                 $meterPhotoDoc = $student ? $student->documents->firstWhere('doc_type', 'INITIAL_METER_PHOTO') : null;
                 
                 $latestPayment = $student ? $student->payments->first() : null;
@@ -346,6 +366,8 @@ class SubAdminController extends Controller
                     'email' => $student ? ($student->email ?? 'N/A') : 'N/A',
                     'aadhaar' => $student ? $student->aadhaar_number : 'N/A',
                     'pan' => $student ? ($student->pan_number ?? 'N/A') : 'N/A',
+                    'secondary_id_type' => $panCardDoc?->doc_type,
+                    'secondary_id_label' => $this->formatSecondaryIdLabel($panCardDoc),
                     'parent_name' => $student ? ($student->parent_name ?? 'N/A') : 'N/A',
                     'parent_phone' => $student ? ($student->parent_phone ?? 'N/A') : 'N/A',
                     'address' => $student ? ($student->current_address ?? 'N/A') : 'N/A',
@@ -2868,7 +2890,7 @@ class SubAdminController extends Controller
             $profilePhotoDoc = $student->documents->firstWhere('doc_type', 'PROFILE_PHOTO');
             $aadhaarFrontDoc = $student->documents->firstWhere('doc_type', 'AADHAAR_FRONT');
             $aadhaarBackDoc = $student->documents->firstWhere('doc_type', 'AADHAAR_BACK');
-            $panCardDoc = $student->documents->firstWhere('doc_type', 'PAN_CARD');
+            $panCardDoc = $this->findSecondaryIdDocument($student->documents);
 
             $exitDate = $student->exit_date ?? ($student->deleted_at ? Carbon::parse($student->deleted_at)->toDateString() : null);
             $joiningDate = $student->joining_date;
@@ -2916,6 +2938,8 @@ class SubAdminController extends Controller
                 'current_address' => $student->current_address ?? 'N/A',
                 'aadhaar_number' => $student->aadhaar_number ?? 'N/A',
                 'pan_number' => $student->pan_number ?? 'N/A',
+                'secondary_id_type' => $panCardDoc?->doc_type,
+                'secondary_id_label' => $this->formatSecondaryIdLabel($panCardDoc),
                 'rent_balance_due' => (float)($student->rent_balance_due ?? 0),
                 'deposit_balance_due' => (float)($student->deposit_balance_due ?? 0),
                 'profile_photo' => $this->formatDocumentUrl($profilePhotoDoc) ?? 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=400',

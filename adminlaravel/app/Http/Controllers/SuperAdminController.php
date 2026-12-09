@@ -931,7 +931,7 @@ class SuperAdminController extends Controller
             $profilePhotoDoc = $student->documents->firstWhere('doc_type', 'PROFILE_PHOTO');
             $aadhaarFrontDoc = $student->documents->firstWhere('doc_type', 'AADHAAR_FRONT');
             $aadhaarBackDoc = $student->documents->firstWhere('doc_type', 'AADHAAR_BACK');
-            $panCardDoc = $student->documents->firstWhere('doc_type', 'PAN_CARD');
+            $panCardDoc = $this->findSecondaryIdDocument($student->documents);
             
             $formatUrl = function (?string $path, string $docType) {
                 if (!$path || str_contains($path, 'Exception') || str_contains($path, 'Error') || str_contains($path, 'Failed') || str_contains($path, 'DioException')) {
@@ -960,6 +960,8 @@ class SuperAdminController extends Controller
                 'email' => $student->email ?? '',
                 'aadhaar_number' => $student->aadhaar_number ?? '',
                 'pan_number' => $student->pan_number ?? '',
+                'secondary_id_type' => $panCardDoc?->doc_type,
+                'secondary_id_label' => $this->formatSecondaryIdLabel($panCardDoc),
                 'parent_name' => $student->parent_name ?? '',
                 'parent_phone' => $student->parent_phone ?? '',
                 'emergency_contact' => $student->emergency_contact ?? '',
@@ -978,7 +980,7 @@ class SuperAdminController extends Controller
                 'profile_photo' => $this->formatDocumentUrl($profilePhotoDoc, 'PROFILE_PHOTO'),
                 'aadhaar_front' => $this->formatDocumentUrl($aadhaarFrontDoc, 'AADHAAR_FRONT'),
                 'aadhaar_back' => $this->formatDocumentUrl($aadhaarBackDoc, 'AADHAAR_BACK'),
-                'pan_card' => $this->formatDocumentUrl($panCardDoc, 'PAN_CARD'),
+                'pan_card' => $this->formatDocumentUrl($panCardDoc, $panCardDoc?->doc_type ?? 'PAN_CARD'),
                 'db_id' => $student->id,
                 'branch_id' => $student->branch_id,
                 'raw_joining_date' => $student->joining_date ? $student->joining_date->format('Y-m-d') : '',
@@ -1130,7 +1132,7 @@ class SuperAdminController extends Controller
                 'manager_id' => $subAdmin->id,
                 'manager_name' => $subAdmin->name,
                 'manager_email' => $subAdmin->email,
-                'branch_name' => $subAdmin->branches->first() ? $subAdmin->branches->first()->name : 'Naroda Branch',
+                'branch_name' => $subAdmin->branches->first() ? $subAdmin->branches->first()->name : 'Unassigned',
                 'total_cash_collected' => '₹'.number_format($totalCash),
                 'total_cash_raw' => $totalCash,
                 'transactions_count' => $cashPayments->count(),
@@ -1507,6 +1509,26 @@ class SuperAdminController extends Controller
             || \Illuminate\Support\Facades\Storage::disk('public')->exists($cleanPath);
     }
 
+    protected function findSecondaryIdDocument($documents): ?StudentDocument
+    {
+        if (!$documents) {
+            return null;
+        }
+        return $documents->first(function ($doc) {
+            return in_array($doc->doc_type, ['PAN_CARD', 'ELECTION_CARD', 'DRIVING_LICENSE'], true);
+        });
+    }
+
+    protected function formatSecondaryIdLabel(?StudentDocument $doc): string
+    {
+        return match ($doc?->doc_type) {
+            'ELECTION_CARD' => 'Election Card (Voter ID)',
+            'DRIVING_LICENSE' => 'Driving License (DL)',
+            'PAN_CARD' => 'PAN Card',
+            default => 'PAN / Election Card / DL',
+        };
+    }
+
     protected function formatDocumentUrl(?StudentDocument $doc, string $docType = ''): ?string
     {
         if ($doc && $this->storedFileExists($doc->file_path)) {
@@ -1576,7 +1598,7 @@ class SuperAdminController extends Controller
             $profilePhotoDoc = $student->documents->firstWhere('doc_type', 'PROFILE_PHOTO');
             $aadhaarFrontDoc = $student->documents->firstWhere('doc_type', 'AADHAAR_FRONT');
             $aadhaarBackDoc = $student->documents->firstWhere('doc_type', 'AADHAAR_BACK');
-            $panCardDoc = $student->documents->firstWhere('doc_type', 'PAN_CARD');
+            $panCardDoc = $this->findSecondaryIdDocument($student->documents);
 
             $exitDate = $student->exit_date ?? ($student->deleted_at ? Carbon::parse($student->deleted_at)->toDateString() : null);
             $joiningDate = $student->joining_date;
@@ -1624,12 +1646,14 @@ class SuperAdminController extends Controller
                 'current_address' => $student->current_address ?? 'N/A',
                 'aadhaar_number' => $student->aadhaar_number ?? 'N/A',
                 'pan_number' => $student->pan_number ?? 'N/A',
+                'secondary_id_type' => $panCardDoc?->doc_type,
+                'secondary_id_label' => $this->formatSecondaryIdLabel($panCardDoc),
                 'rent_balance_due' => (float)($student->rent_balance_due ?? 0),
                 'deposit_balance_due' => (float)($student->deposit_balance_due ?? 0),
                 'profile_photo' => $this->formatDocumentUrl($profilePhotoDoc, 'PROFILE_PHOTO'),
                 'aadhaar_front' => $this->formatDocumentUrl($aadhaarFrontDoc, 'AADHAAR_FRONT'),
                 'aadhaar_back' => $this->formatDocumentUrl($aadhaarBackDoc, 'AADHAAR_BACK'),
-                'pan_card' => $this->formatDocumentUrl($panCardDoc, 'PAN_CARD'),
+                'pan_card' => $this->formatDocumentUrl($panCardDoc, $panCardDoc?->doc_type ?? 'PAN_CARD'),
                 'is_deleted' => $student->trashed(),
             ];
         });

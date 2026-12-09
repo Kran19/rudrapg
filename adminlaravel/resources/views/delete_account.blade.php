@@ -167,7 +167,7 @@
                         </h4>
                         <ul class="text-xs space-y-2 text-rose-900 list-disc list-inside">
                             <li><strong>Account &amp; Login Credentials:</strong> Registered mobile login, hashed password, and all Sanctum API session tokens.</li>
-                            <li><strong>Identity &amp; KYC Files:</strong> Uploaded Aadhaar card images, PAN card images, and profile photo.</li>
+                            <li><strong>Identity &amp; KYC Files:</strong> Uploaded Aadhaar card images, secondary ID (PAN / Election Card / Driving License) images, and profile photo.</li>
                             <li><strong>Personal Profile Details:</strong> Permanent address, emergency contact numbers, and parent/guardian details.</li>
                             <li><strong>App Support Tickets:</strong> Maintenance tickets, descriptions, and resolution remarks.</li>
                         </ul>
