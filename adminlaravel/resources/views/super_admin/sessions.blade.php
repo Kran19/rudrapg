@@ -33,14 +33,6 @@
                     class="px-4 py-2.5 text-xs font-bold rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-all flex items-center gap-2 cursor-pointer">
                 <i class="fa-solid fa-rotate" id="refresh-sessions-icon"></i> Refresh Live
             </button>
-            <button type="button" id="logout-all-students-btn"
-                    class="px-4 py-2.5 text-xs font-bold rounded-xl bg-amber-500 hover:bg-amber-600 text-white shadow-xs transition-all flex items-center gap-2 cursor-pointer">
-                <i class="fa-solid fa-mobile-screen-button"></i> Log Out All Students
-            </button>
-            <button type="button" id="logout-all-users-btn"
-                    class="px-4 py-2.5 text-xs font-bold rounded-xl bg-rose-600 hover:bg-rose-700 text-white shadow-sm transition-all flex items-center gap-2 cursor-pointer">
-                <i class="fa-solid fa-power-off"></i> Log Out All Users
-            </button>
         </div>
     </div>
 
@@ -767,52 +759,5 @@
             });
         });
     }
-
-    function confirmGlobalLogout(scope, title, text) {
-        Swal.fire({
-            title: title,
-            text: text,
-            icon: "warning",
-            showCancelButton: true,
-            confirmButtonColor: "#DC2626",
-            confirmButtonText: "Yes, Log Out All",
-            cancelButtonText: "Cancel"
-        }).then(function(result) {
-            if (!result.isConfirmed) return;
-            fetch("{{ route('super_admin.sessions.logout_all') }}", {
-                method: "POST",
-                headers: {
-                    "X-CSRF-TOKEN": "{{ csrf_token() }}",
-                    "Content-Type": "application/json",
-                    "Accept": "application/json"
-                },
-                body: JSON.stringify({ scope: scope })
-            })
-            .then(parseJsonResponse)
-            .then(function(res) {
-                toastr.success(res.message || "All target sessions terminated.");
-                applyLivePayload(res.data);
-            })
-            .catch(function(err) {
-                toastr.error(err.message || "Failed to log out sessions.");
-            });
-        });
-    }
-
-    document.getElementById("logout-all-students-btn").addEventListener("click", function() {
-        confirmGlobalLogout(
-            "students_only",
-            "Log Out All Students?",
-            "This will revoke all active Student mobile app & web sessions immediately. Residents will simply sign in again; zero student/payment data is affected."
-        );
-    });
-
-    document.getElementById("logout-all-users-btn").addEventListener("click", function() {
-        confirmGlobalLogout(
-            "all_except_current",
-            "Log Out ALL Users (Every Device)?",
-            "This will immediately terminate ALL other Web Admin sessions, ALL Mobile App/API tokens, and ALL Remember-Me tokens across the entire platform. Your current Super Admin browser tab will remain signed in, and zero database records will be deleted."
-        );
-    });
 </script>
 @endsection
