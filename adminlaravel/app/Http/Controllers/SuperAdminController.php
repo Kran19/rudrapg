@@ -173,24 +173,50 @@ class SuperAdminController extends Controller
 
         $validated = $request->validate([
             'branch_id' => ['required', 'exists:branches,id'],
-            'room_number' => ['required', 'string'],
+            'room_number' => ['required', 'string', 'max:50'],
             'floor_number' => ['required', 'integer', 'min:0'],
-            'sharing_type' => ['required', 'string'],
+            'sharing_type' => ['required', 'string', 'max:100'],
             'max_beds' => ['required', 'integer', 'min:1', 'max:20'],
             'is_ac' => ['required', 'boolean'],
             'rent' => ['required', 'numeric', 'min:0'],
             'deposit' => ['required', 'numeric', 'min:0'],
         ]);
 
-        // Check if decreasing capacity would drop below occupied/reserved beds
-        $occupiedBedsCount = Bed::where('room_id', $room->id)
-            ->whereIn('status', ['OCCUPIED', 'RESERVED'])
-            ->count();
+        $validated['room_number'] = trim($validated['room_number']);
 
-        if ($validated['max_beds'] < $occupiedBedsCount) {
+        // Guard against duplicate (branch_id, room_number) across active or soft-deleted rooms
+        $activeDuplicate = Room::where('branch_id', $validated['branch_id'])
+            ->where('room_number', $validated['room_number'])
+            ->where('id', '!=', $room->id)
+            ->exists();
+        if ($activeDuplicate) {
             return response()->json([
                 'status' => 'error',
-                'message' => "Cannot reduce room capacity to {$validated['max_beds']}. There are currently {$occupiedBedsCount} occupied/reserved beds in this room.",
+                'message' => "Room {$validated['room_number']} already exists in the selected branch.",
+            ], 422);
+        }
+
+        $trashedDuplicate = Room::onlyTrashed()
+            ->where('branch_id', $validated['branch_id'])
+            ->where('room_number', $validated['room_number'])
+            ->where('id', '!=', $room->id)
+            ->exists();
+        if ($trashedDuplicate) {
+            return response()->json([
+                'status' => 'error',
+                'message' => "Room {$validated['room_number']} exists as a deleted room in this branch. Please choose a different room number or recreate it using Add New Room.",
+            ], 422);
+        }
+
+        // Check if decreasing capacity would drop below non-available (occupied/reserved/maintenance) beds
+        $nonAvailableBedsCount = Bed::where('room_id', $room->id)
+            ->where('status', '!=', 'AVAILABLE')
+            ->count();
+
+        if ((int) $validated['max_beds'] < $nonAvailableBedsCount) {
+            return response()->json([
+                'status' => 'error',
+                'message' => "Cannot reduce room capacity to {$validated['max_beds']}. There are currently {$nonAvailableBedsCount} occupied/reserved/maintenance beds in this room.",
             ], 422);
         }
 
@@ -200,62 +226,31 @@ class SuperAdminController extends Controller
                 'room_number' => $validated['room_number'],
                 'floor_number' => $validated['floor_number'],
                 'sharing_type' => $validated['sharing_type'],
-                'max_beds' => $validated['max_beds'],
-                'is_ac' => $validated['is_ac'],
+                'max_beds' => (int) $validated['max_beds'],
+                'is_ac' => (bool) $validated['is_ac'],
             ]);
 
-            // Existing beds in this room
-            $existingBeds = Bed::where('room_id', $room->id)->orderBy('id')->get();
-            $currentBedCount = $existingBeds->count();
-            $targetBedCount = (int) $validated['max_beds'];
-
-            // If increasing capacity: create new beds
-            if ($targetBedCount > $currentBedCount) {
-                for ($b = $currentBedCount + 1; $b <= $targetBedCount; $b++) {
-                    $suffix = chr(64 + $b);
-                    Bed::create([
-                        'room_id' => $room->id,
-                        'bed_code' => 'Bed ' . $validated['room_number'] . '-' . $suffix,
-                        'monthly_rent' => $validated['rent'],
-                        'security_deposit' => $validated['deposit'],
-                        'status' => 'AVAILABLE',
-                    ]);
-                }
-            } 
-            // If decreasing capacity: remove unoccupied available beds from the end
-            elseif ($targetBedCount < $currentBedCount) {
-                $bedsToRemoveCount = $currentBedCount - $targetBedCount;
-                $removableBeds = Bed::where('room_id', $room->id)
-                    ->where('status', 'AVAILABLE')
-                    ->orderByDesc('id')
-                    ->take($bedsToRemoveCount)
-                    ->get();
-
-                foreach ($removableBeds as $rb) {
-                    $rb->delete();
-                }
-            }
-
-            // Update all available beds' rent and deposit
-            Bed::where('room_id', $room->id)
-                ->where('status', 'AVAILABLE')
-                ->update([
-                    'monthly_rent' => $validated['rent'],
-                    'security_deposit' => $validated['deposit'],
-                ]);
+            app(\App\Services\RoomService::class)->syncRoomBeds(
+                $room,
+                (int) $validated['max_beds'],
+                (float) $validated['rent'],
+                (float) $validated['deposit'],
+                $validated['room_number']
+            );
         });
 
         AuditLog::create([
             'user_id' => auth()->id(),
             'action' => 'Updated Room '.$room->room_number.' (Capacity: '.$validated['max_beds'].' beds)',
             'module' => 'ROOMS',
-            'record_id' => $room->id,
+            'record_id' => (string) $room->id,
             'ip_address' => $request->ip(),
         ]);
 
         return response()->json([
             'status' => 'success',
             'message' => 'Room and occupancy updated successfully.',
+            'data' => $room->fresh()->load('beds'),
         ]);
     }
 
@@ -883,48 +878,74 @@ class SuperAdminController extends Controller
     {
         $validated = $request->validate([
             'branch_id' => ['required', 'exists:branches,id'],
-            'room_number' => [
-                'required',
-                'string',
-                Rule::unique('rooms')->where(function ($query) use ($request) {
-                    return $query->where('branch_id', $request->branch_id);
-                }),
-            ],
+            'room_number' => ['required', 'string', 'max:50'],
             'floor_number' => ['required', 'integer', 'min:0'],
-            'sharing_type' => ['required', 'string'],
+            'sharing_type' => ['required', 'string', 'max:100'],
             'max_beds' => ['required', 'integer', 'min:1', 'max:20'],
             'is_ac' => ['required', 'boolean'],
             'rent' => ['required', 'numeric', 'min:0'],
             'deposit' => ['required', 'numeric', 'min:0'],
         ]);
 
-        DB::transaction(function () use ($validated, &$room) {
-            $room = Room::create([
-                'branch_id' => $validated['branch_id'],
-                'room_number' => $validated['room_number'],
-                'floor_number' => $validated['floor_number'],
-                'sharing_type' => $validated['sharing_type'],
-                'max_beds' => $validated['max_beds'],
-                'is_ac' => $validated['is_ac'],
-                'status' => 'AVAILABLE',
-            ]);
+        $validated['room_number'] = trim($validated['room_number']);
 
-            for ($b = 1; $b <= $validated['max_beds']; $b++) {
-                Bed::create([
-                    'room_id' => $room->id,
-                    'bed_code' => 'Bed ' . $validated['room_number'] . '-' . chr(64 + $b),
-                    'monthly_rent' => $validated['rent'],
-                    'security_deposit' => $validated['deposit'],
+        $activeExists = Room::where('branch_id', $validated['branch_id'])
+            ->where('room_number', $validated['room_number'])
+            ->exists();
+        if ($activeExists) {
+            if ($request->wantsJson() || $request->ajax()) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => "Room {$validated['room_number']} already exists in this branch.",
+                ], 422);
+            }
+            return redirect()->back()->withErrors(['room_number' => "Room {$validated['room_number']} already exists in this branch."])->withInput();
+        }
+
+        $room = null;
+        DB::transaction(function () use ($validated, &$room) {
+            // If this room_number was previously soft-deleted in this branch, restore it cleanly
+            $trashedRoom = Room::onlyTrashed()
+                ->where('branch_id', $validated['branch_id'])
+                ->where('room_number', $validated['room_number'])
+                ->first();
+
+            if ($trashedRoom) {
+                $trashedRoom->restore();
+                $trashedRoom->update([
+                    'floor_number' => $validated['floor_number'],
+                    'sharing_type' => $validated['sharing_type'],
+                    'max_beds' => (int) $validated['max_beds'],
+                    'is_ac' => (bool) $validated['is_ac'],
+                    'status' => 'AVAILABLE',
+                ]);
+                $room = $trashedRoom;
+            } else {
+                $room = Room::create([
+                    'branch_id' => $validated['branch_id'],
+                    'room_number' => $validated['room_number'],
+                    'floor_number' => $validated['floor_number'],
+                    'sharing_type' => $validated['sharing_type'],
+                    'max_beds' => (int) $validated['max_beds'],
+                    'is_ac' => (bool) $validated['is_ac'],
                     'status' => 'AVAILABLE',
                 ]);
             }
+
+            app(\App\Services\RoomService::class)->syncRoomBeds(
+                $room,
+                (int) $validated['max_beds'],
+                (float) $validated['rent'],
+                (float) $validated['deposit'],
+                $validated['room_number']
+            );
         });
 
         AuditLog::create([
             'user_id' => auth()->id(),
             'action' => 'Created Room '.$room->room_number.' with '.$validated['max_beds'].' beds',
             'module' => 'ROOMS',
-            'record_id' => $room->id,
+            'record_id' => (string) $room->id,
             'ip_address' => $request->ip(),
         ]);
 
@@ -932,7 +953,7 @@ class SuperAdminController extends Controller
             return response()->json([
                 'status' => 'success',
                 'message' => 'Room and beds created successfully.',
-                'data' => $room->load('beds'),
+                'data' => $room->fresh()->load('beds'),
             ]);
         }
 

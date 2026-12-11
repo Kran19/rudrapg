@@ -1358,8 +1358,29 @@ function roomsMatrix() {
     };
 }
 
+function parseRoomActionResponse(res) {
+    return res.text().then(function(text) {
+        var data = null;
+        try { data = text ? JSON.parse(text) : null; } catch (e) { data = null; }
+        if (!res.ok) {
+            var msg = (data && data.message) ? data.message : ("Request failed (" + res.status + ")");
+            if (data && data.errors) {
+                var firstKey = Object.keys(data.errors)[0];
+                if (firstKey && Array.isArray(data.errors[firstKey]) && data.errors[firstKey][0]) {
+                    msg = data.errors[firstKey][0];
+                }
+            }
+            throw new Error(msg);
+        }
+        return data || {};
+    });
+}
+
 document.getElementById("create-room-form")?.addEventListener("submit", function(e){
     e.preventDefault();
+    var submitBtn = this.querySelector('button[type="submit"]');
+    if (submitBtn && submitBtn.disabled) return;
+    if (submitBtn) submitBtn.disabled = true;
     var formData = new FormData(this);
 
     fetch("{{ route('super_admin.rooms_master.store') }}", {
@@ -1370,22 +1391,27 @@ document.getElementById("create-room-form")?.addEventListener("submit", function
         },
         body: formData
     })
-    .then(res => res.json())
+    .then(parseRoomActionResponse)
     .then(data => {
         if (data.status === "success") {
             toastr.success(data.message || "Room created successfully.");
             setTimeout(() => window.location.reload(), 800);
         } else {
+            if (submitBtn) submitBtn.disabled = false;
             toastr.error(data.message || "Failed to create Room.");
         }
     })
     .catch(err => {
-        toastr.error("An error occurred during submission.");
+        if (submitBtn) submitBtn.disabled = false;
+        toastr.error(err.message || "An error occurred during submission.");
     });
 });
 
 document.getElementById("edit-room-form")?.addEventListener("submit", function(e){
     e.preventDefault();
+    var submitBtn = this.querySelector('button[type="submit"]');
+    if (submitBtn && submitBtn.disabled) return;
+    if (submitBtn) submitBtn.disabled = true;
     var formData = new FormData(this);
     var id = this.querySelector('input[name="id"]').value;
 
@@ -1397,17 +1423,19 @@ document.getElementById("edit-room-form")?.addEventListener("submit", function(e
         },
         body: formData
     })
-    .then(res => res.json())
+    .then(parseRoomActionResponse)
     .then(data => {
         if (data.status === "success") {
             toastr.success(data.message || "Room updated successfully.");
             setTimeout(() => window.location.reload(), 800);
         } else {
+            if (submitBtn) submitBtn.disabled = false;
             toastr.error(data.message || "Failed to update room.");
         }
     })
     .catch(err => {
-        toastr.error("An error occurred during submission.");
+        if (submitBtn) submitBtn.disabled = false;
+        toastr.error(err.message || "An error occurred during submission.");
     });
 });
 
