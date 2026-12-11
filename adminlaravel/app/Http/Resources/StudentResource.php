@@ -25,12 +25,13 @@ class StudentResource extends JsonResource
         $managerPhone = ($branch && !empty($branch->manager_phone)) ? $branch->manager_phone : ($branch?->subAdmins()->first()?->phone ?? ($branch?->phone ?? 'N/A'));
 
         $secondaryDoc = $this->relationLoaded('documents')
-            ? $this->documents->first(fn ($doc) => in_array($doc->doc_type, ['PAN_CARD', 'ELECTION_CARD', 'DRIVING_LICENSE'], true))
+            ? $this->documents->first(fn ($doc) => in_array($doc->doc_type, ['PAN_CARD', 'ELECTION_CARD', 'DRIVING_LICENSE', 'AADHAAR_CARD'], true))
             : null;
         $secondaryIdType = $secondaryDoc?->doc_type;
         $secondaryIdLabel = match ($secondaryIdType) {
             'ELECTION_CARD' => 'Election Card (Voter ID)',
             'DRIVING_LICENSE' => 'Driving License (DL)',
+            'AADHAAR_CARD' => 'Aadhaar Card',
             'PAN_CARD' => 'PAN Card',
             default => 'PAN / Election Card / DL',
         };
@@ -41,8 +42,8 @@ class StudentResource extends JsonResource
             'full_name' => $this->full_name,
             'phone' => $this->phone,
             'email' => $this->email,
-            'aadhaar_number' => $this->aadhaar_number,
-            'pan_number' => $this->pan_number,
+            'aadhaar_number' => !empty($this->aadhaar_number) ? $this->aadhaar_number : 'N/A',
+            'pan_number' => !empty($this->pan_number) ? $this->pan_number : null,
             'secondary_id_type' => $secondaryIdType,
             'secondary_id_label' => $secondaryIdLabel,
             'parent_name' => $this->parent_name,

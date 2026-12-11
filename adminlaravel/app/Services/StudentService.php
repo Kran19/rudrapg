@@ -47,8 +47,8 @@ class StudentService
                 'full_name' => $data['full_name'],
                 'phone' => $data['phone'],
                 'email' => $data['email'],
-                'aadhaar_number' => $data['aadhaar_number'],
-                'pan_number' => $data['pan_number'] ?? null,
+                'aadhaar_number' => (string) ($data['aadhaar_number'] ?? ''),
+                'pan_number' => !empty($data['pan_number']) ? $data['pan_number'] : null,
                 'parent_name' => $data['parent_name'],
                 'parent_phone' => $data['parent_phone'],
                 'emergency_contact' => $data['parent_phone'],
@@ -73,7 +73,7 @@ class StudentService
                 StudentDocument::create(['student_id' => $student->id, 'doc_type' => 'AADHAAR_BACK', 'file_path' => $data['aadhaar_back_path']]);
             }
             if (!empty($data['pan_card_path'])) {
-                $allowedSecondaryTypes = ['PAN_CARD', 'ELECTION_CARD', 'DRIVING_LICENSE'];
+                $allowedSecondaryTypes = ['PAN_CARD', 'ELECTION_CARD', 'DRIVING_LICENSE', 'AADHAAR_CARD'];
                 $secondaryDocType = strtoupper((string) ($data['secondary_id_type'] ?? 'PAN_CARD'));
                 if (!in_array($secondaryDocType, $allowedSecondaryTypes, true)) {
                     $secondaryDocType = 'PAN_CARD';

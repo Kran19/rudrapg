@@ -1041,7 +1041,7 @@ class SuperAdminController extends Controller
             'branch_id' => ['nullable', 'exists:branches,id'],
             'joining_date' => ['nullable', 'date'],
             'aadhaar_number' => ['nullable', 'string', 'max:30'],
-            'pan_number' => ['nullable', 'string', 'max:30'],
+            'pan_number' => ['nullable', 'string', 'max:40'],
             'parent_name' => ['nullable', 'string', 'max:255'],
             'parent_phone' => ['nullable', 'string', 'max:20'],
             'emergency_contact' => ['nullable', 'string', 'max:30'],
@@ -1060,6 +1060,9 @@ class SuperAdminController extends Controller
         }
 
         $studentUpdateData = collect($validated)->except(['monthly_rent', 'security_deposit'])->toArray();
+        if (array_key_exists('aadhaar_number', $studentUpdateData)) {
+            $studentUpdateData['aadhaar_number'] = (string) ($studentUpdateData['aadhaar_number'] ?? '');
+        }
         $student->update($studentUpdateData);
 
         if ($request->filled('monthly_rent') || $request->filled('security_deposit')) {
@@ -1597,7 +1600,7 @@ class SuperAdminController extends Controller
             return null;
         }
         return $documents->first(function ($doc) {
-            return in_array($doc->doc_type, ['PAN_CARD', 'ELECTION_CARD', 'DRIVING_LICENSE'], true);
+            return in_array($doc->doc_type, ['PAN_CARD', 'ELECTION_CARD', 'DRIVING_LICENSE', 'AADHAAR_CARD'], true);
         });
     }
 
@@ -1606,6 +1609,7 @@ class SuperAdminController extends Controller
         return match ($doc?->doc_type) {
             'ELECTION_CARD' => 'Election Card (Voter ID)',
             'DRIVING_LICENSE' => 'Driving License (DL)',
+            'AADHAAR_CARD' => 'Aadhaar Card',
             'PAN_CARD' => 'PAN Card',
             default => 'PAN / Election Card / DL',
         };

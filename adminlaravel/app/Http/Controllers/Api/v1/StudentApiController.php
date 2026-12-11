@@ -75,8 +75,17 @@ class StudentApiController extends Controller
             'parent_phone' => ['nullable', 'string'],
             'emergency_contact' => ['nullable', 'string'],
             'current_address' => ['nullable', 'string'],
-            'pan_number' => ['nullable', 'string', 'max:30'],
+            'aadhaar_number' => ['nullable', 'string', 'max:30'],
+            'pan_number' => ['nullable', 'string', 'max:40'],
         ]);
+
+        if (array_key_exists('aadhaar_number', $validated)) {
+            $validated['aadhaar_number'] = (string) ($validated['aadhaar_number'] ?? '');
+        }
+        if (array_key_exists('pan_number', $validated)) {
+            $cleanPan = strtoupper(trim((string) ($validated['pan_number'] ?? '')));
+            $validated['pan_number'] = $cleanPan !== '' ? $cleanPan : null;
+        }
 
         $student->update($validated);
 

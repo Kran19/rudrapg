@@ -72,11 +72,11 @@ class _StudentRegistrationScreenState
   String get _secondaryIdFieldLabel {
     switch (_selectedSecondaryIdType) {
       case 'ELECTION_CARD':
-        return 'Election Card (Voter ID) Number';
+        return 'Election Card (Voter ID) Number (Optional)';
       case 'DRIVING_LICENSE':
-        return 'Driving License (DL) Number';
+        return 'Driving License (DL) Number (Optional)';
       default:
-        return 'PAN Card Number';
+        return 'PAN Card Number (Optional)';
     }
   }
 
@@ -85,9 +85,9 @@ class _StudentRegistrationScreenState
       case 'ELECTION_CARD':
         return 'Voter ID / EPIC No. (e.g. ABC1234567)';
       case 'DRIVING_LICENSE':
-        return 'DL Number (e.g. GJ0120201234567)';
+        return 'DL Number (e.g. GJ01 20201234567 or GJ01/2020/12345)';
       default:
-        return '10-character PAN (e.g. ABCDE1234F)';
+        return 'PAN / Voter ID / DL Number (Optional)';
     }
   }
 
@@ -341,32 +341,16 @@ class _StudentRegistrationScreenState
       _showError('Password and Confirm Password do not match.');
       return;
     }
-    if (aadhaarDigits.length != 12) {
-      _showError('Please enter a valid 12-digit Aadhaar card number.');
+    if (aadhaarDigits.isNotEmpty && aadhaarDigits.length != 12) {
+      _showError('If provided, Aadhaar card number must be 12 digits.');
       return;
     }
-    if (secondaryIdCode.isNotEmpty) {
-      if (_selectedSecondaryIdType == 'PAN_CARD' &&
-          !RegExp(r'^[A-Z]{5}[0-9]{4}[A-Z]{1}$').hasMatch(secondaryIdCode)) {
-        _showError(
-          'Please enter a valid 10-character PAN Card number (e.g. ABCDE1234F).',
-        );
-        return;
-      }
-      if (_selectedSecondaryIdType == 'ELECTION_CARD' &&
-          !RegExp(r'^[A-Z0-9/\-]{6,20}$').hasMatch(secondaryIdCode)) {
-        _showError(
-          'Please enter a valid Election Card (Voter ID) number (e.g. ABC1234567).',
-        );
-        return;
-      }
-      if (_selectedSecondaryIdType == 'DRIVING_LICENSE' &&
-          !RegExp(r'^[A-Z0-9\-\s]{8,25}$').hasMatch(secondaryIdCode)) {
-        _showError(
-          'Please enter a valid Driving License (DL) number (e.g. GJ0120201234567).',
-        );
-        return;
-      }
+    if (secondaryIdCode.isNotEmpty &&
+        !RegExp(r'^[A-Z0-9/\-\s]{4,40}$').hasMatch(secondaryIdCode)) {
+      _showError(
+        'Please enter a valid $_secondaryIdLabel number (letters, digits, /, -, or spaces).',
+      );
+      return;
     }
     if (_parentNameController.text.trim().length < 3) {
       _showError('Please enter parent or guardian name.');
@@ -390,16 +374,15 @@ class _StudentRegistrationScreenState
       _showError('Please upload your Student Profile Passport Photo.');
       return;
     }
-    if (_aadhaarFrontBytes == null) {
-      _showError('Please upload your Aadhaar Card (Front) image.');
-      return;
-    }
-    if (_aadhaarBackBytes == null) {
-      _showError('Please upload your Aadhaar Card (Back) image.');
-      return;
-    }
-    if (_panCardBytes == null) {
-      _showError('Please upload your $_secondaryIdLabel Attachment.');
+    final hasAnyGovernmentId = aadhaarDigits.isNotEmpty ||
+        secondaryIdCode.isNotEmpty ||
+        _aadhaarFrontBytes != null ||
+        _aadhaarBackBytes != null ||
+        _panCardBytes != null;
+    if (!hasAnyGovernmentId) {
+      _showError(
+        'Please provide at least one Government ID proof (Aadhaar Card, PAN Card, Election Card, or Driving License).',
+      );
       return;
     }
 
@@ -419,7 +402,9 @@ class _StudentRegistrationScreenState
         'email': _emailController.text.trim(),
         'password': password,
         'aadhaar_number': aadhaarDigits,
-        'secondary_id_type': _selectedSecondaryIdType,
+        'secondary_id_type': (secondaryIdCode.isNotEmpty || _panCardBytes != null)
+            ? _selectedSecondaryIdType
+            : '',
         'pan_number': secondaryIdCode,
         'parent_name': _parentNameController.text.trim(),
         'parent_phone': parentPhoneDigits,
@@ -713,10 +698,15 @@ class _StudentRegistrationScreenState
               const SizedBox(height: AppSpacing.xxl),
 
               Text('KYC Identification', style: AppTypography.titleLarge),
+              const SizedBox(height: 4),
+              Text(
+                'Provide any one or more valid Government ID proofs (Aadhaar, PAN Card, Election Card, or Driving License). All individual ID fields are optional.',
+                style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
+              ),
               const SizedBox(height: AppSpacing.md),
               CustomTextField(
-                label: 'Aadhaar Card Number',
-                hint: '12-digit Aadhaar Number',
+                label: 'Aadhaar Card Number (Optional)',
+                hint: '12-digit Aadhaar Number (Optional)',
                 prefixIcon: Icons.badge_outlined,
                 keyboardType: TextInputType.number,
                 controller: _aadhaarController,
@@ -789,7 +779,7 @@ class _StudentRegistrationScreenState
               ),
               const SizedBox(height: AppSpacing.md),
               _buildUploadCard(
-                title: 'Aadhaar Card (Front)',
+                title: 'Aadhaar Card (Front) — Optional',
                 file: _aadhaarFront,
                 bytes: _aadhaarFrontBytes,
                 icon: Icons.file_present_rounded,
@@ -805,7 +795,7 @@ class _StudentRegistrationScreenState
               ),
               const SizedBox(height: AppSpacing.md),
               _buildUploadCard(
-                title: 'Aadhaar Card (Back)',
+                title: 'Aadhaar Card (Back) — Optional',
                 file: _aadhaarBack,
                 bytes: _aadhaarBackBytes,
                 icon: Icons.file_present_rounded,
@@ -821,7 +811,7 @@ class _StudentRegistrationScreenState
               ),
               const SizedBox(height: AppSpacing.md),
               _buildUploadCard(
-                title: '$_secondaryIdLabel Attachment',
+                title: '$_secondaryIdLabel Photo — Optional',
                 file: _panCard,
                 bytes: _panCardBytes,
                 icon: _secondaryIdIcon,
@@ -905,7 +895,7 @@ class _StudentRegistrationScreenState
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Secondary ID Proof (Select One)',
+          'Other ID Proof (Optional — Select PAN, Election Card, or DL)',
           style: AppTypography.titleSmall.copyWith(color: AppColors.textPrimary),
         ),
         const SizedBox(height: 8),
