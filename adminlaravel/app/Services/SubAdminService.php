@@ -52,6 +52,9 @@ class SubAdminService
             $room = Room::where('branch_id', $req->branch_id)->findOrFail($data['room_id']);
             $bed = Bed::where('room_id', $room->id)->findOrFail($data['bed_id']);
 
+            // Release any previous bed held by this student before allocating the new bed
+            app(RoomService::class)->releasePreviousBedForStudent($student, (int) $bed->id);
+
             // Allocate Bed
             $bed->update(['status' => 'OCCUPIED']);
 

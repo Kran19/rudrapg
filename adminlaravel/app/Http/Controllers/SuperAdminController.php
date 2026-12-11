@@ -717,6 +717,8 @@ class SuperAdminController extends Controller
                 $selectedBranchId = $allBranches->first()->id;
             }
 
+            $roomService = app(\App\Services\RoomService::class);
+
             $roomsData = Room::with([
                 'branch',
                 'beds.student.documents',
@@ -724,29 +726,12 @@ class SuperAdminController extends Controller
                 'students.documents',
             ])
             ->get()
-            ->map(function ($room) {
+            ->map(function ($room) use ($roomService) {
                 $totalBeds = $room->beds->count() > 0 ? $room->beds->count() : $room->max_beds;
+                $claimedStudentIds = [];
 
-                $bedsData = $room->beds->map(function ($bed) use ($room) {
-                    // Find real student attached to this bed
-                    $student = $bed->student ?? $bed->activeAllocation?->student;
-
-                    // Check active allocation records directly
-                    if (!$student) {
-                        $alloc = RoomAllocation::where('bed_id', $bed->id)->where('status', 'ACTIVE')->latest()->first()
-                            ?? RoomAllocation::where('bed_id', $bed->id)->latest()->first();
-                        if ($alloc && $alloc->student) {
-                            $student = $alloc->student;
-                        }
-                    }
-
-                    // Check room students if student has matching bed_id or is assigned to this room
-                    if (!$student && $room->students && $room->students->isNotEmpty()) {
-                        $student = $room->students->firstWhere('bed_id', $bed->id);
-                        if (!$student && $room->students->count() === 1 && $room->beds->count() <= 2) {
-                            $student = $room->students->first();
-                        }
-                    }
+                $bedsData = $room->beds->map(function ($bed) use ($room, $roomService, &$claimedStudentIds) {
+                    $student = $roomService->resolveActiveStudentForBed($room, $bed, $claimedStudentIds);
 
                     $studentData = null;
                     $isOccupied = ($student !== null);

@@ -4,6 +4,8 @@ namespace App\Services;
 
 use App\Models\Bed;
 use App\Models\Room;
+use App\Models\RoomAllocation;
+use App\Models\Student;
 use Illuminate\Support\Facades\DB;
 
 class RoomService
@@ -155,5 +157,108 @@ class RoomService
         }
 
         return $bed;
+    }
+
+    /**
+     * Resolve the single active resident legitimately occupying a bed.
+     * Prevents cloning one student onto empty sibling beds (e.g. 2-sharing rooms with 1 occupant),
+     * ignores vacated/completed allocation history, and guarantees one student never renders twice.
+     */
+    public function resolveActiveStudentForBed(Room $room, Bed $bed, array &$claimedStudentIds = []): ?Student
+    {
+        $isActiveResident = function (?Student $candidate): bool {
+            if (!$candidate || $candidate->trashed()) {
+                return false;
+            }
+            $status = strtoupper(trim((string) ($candidate->status ?? '')));
+            return !in_array($status, ['EXITED', 'VACATED', 'REJECTED'], true);
+        };
+
+        $student = null;
+
+        // 1. Direct bed assignment (students.bed_id === bed.id)
+        if ($isActiveResident($bed->student) && !isset($claimedStudentIds[$bed->student->id])) {
+            $student = $bed->student;
+        }
+
+        if (!$student && $room->relationLoaded('students') && $room->students->isNotEmpty()) {
+            $matched = $room->students->first(function (Student $s) use ($bed, $isActiveResident, $claimedStudentIds) {
+                return (int) $s->bed_id === (int) $bed->id
+                    && $isActiveResident($s)
+                    && !isset($claimedStudentIds[$s->id]);
+            });
+            if ($matched) {
+                $student = $matched;
+            }
+        }
+
+        // 2. Strictly ACTIVE allocation fallback ONLY — never historical COMPLETED/VACATED rows,
+        //    and never attach a student whose current students.bed_id already points to a different bed.
+        if (!$student) {
+            $activeAlloc = $bed->relationLoaded('activeAllocation')
+                ? $bed->activeAllocation
+                : RoomAllocation::with('student.documents')
+                    ->where('bed_id', $bed->id)
+                    ->where('status', 'ACTIVE')
+                    ->latest()
+                    ->first();
+
+            $allocStudent = $activeAlloc?->student;
+            if (
+                $isActiveResident($allocStudent)
+                && !isset($claimedStudentIds[$allocStudent->id])
+                && ($allocStudent->bed_id === null || (int) $allocStudent->bed_id === (int) $bed->id)
+            ) {
+                $student = $allocStudent;
+            }
+        }
+
+        if ($student) {
+            $claimedStudentIds[$student->id] = true;
+        }
+
+        return $student;
+    }
+
+    /**
+     * When moving/reassigning a student to a different bed, release the previous bed
+     * and close prior ACTIVE allocation rows on other beds without deleting any history.
+     */
+    public function releasePreviousBedForStudent(Student $student, int $newBedId): void
+    {
+        $previousBedIds = [];
+        if ($student->bed_id && (int) $student->bed_id !== $newBedId) {
+            $previousBedIds[] = (int) $student->bed_id;
+        }
+
+        $otherActiveAllocs = RoomAllocation::where('student_id', $student->id)
+            ->where('status', 'ACTIVE')
+            ->where('bed_id', '!=', $newBedId)
+            ->get();
+
+        foreach ($otherActiveAllocs as $alloc) {
+            $previousBedIds[] = (int) $alloc->bed_id;
+            $alloc->update([
+                'status' => 'COMPLETED',
+                'end_date' => now()->toDateString(),
+            ]);
+        }
+
+        foreach (array_unique($previousBedIds) as $oldBedId) {
+            $stillOccupiedByAnother = Student::where('bed_id', $oldBedId)
+                ->where('id', '!=', $student->id)
+                ->whereNotIn('status', ['EXITED', 'VACATED', 'REJECTED'])
+                ->exists();
+
+            if (!$stillOccupiedByAnother) {
+                $oldBed = Bed::find($oldBedId);
+                if ($oldBed && $oldBed->status !== 'MAINTENANCE') {
+                    $oldBed->update(['status' => 'AVAILABLE']);
+                    if ($oldBed->room && $oldBed->room->status === 'FULL') {
+                        $oldBed->room->update(['status' => 'AVAILABLE']);
+                    }
+                }
+            }
+        }
     }
 }

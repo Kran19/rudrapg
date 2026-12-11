@@ -546,6 +546,8 @@ class SubAdminController extends Controller
         $securityDeposit = $request->filled('security_deposit') ? (float)$request->input('security_deposit') : (float)$bed->security_deposit;
 
         DB::transaction(function () use ($requestRecord, $bed, $student, $monthlyRent, $securityDeposit) {
+            app(\App\Services\RoomService::class)->releasePreviousBedForStudent($student, (int) $bed->id);
+
             $requestRecord->update(['status' => 'BED_ALLOCATED', 'processed_by' => Auth::id()]);
             
             $student->update([
@@ -725,18 +727,20 @@ class SubAdminController extends Controller
             ]);
 
             if ($bed) {
+                app(\App\Services\RoomService::class)->releasePreviousBedForStudent($student, (int) $bed->id);
                 $bed->update(['status' => 'OCCUPIED']);
                 $student->update([
                     'room_id' => $bed->room_id,
                     'bed_id' => $bed->id,
                 ]);
 
-                RoomAllocation::firstOrCreate(
+                RoomAllocation::updateOrCreate(
                     ['student_id' => $student->id, 'bed_id' => $bed->id],
                     [
                         'branch_id' => $student->branch_id,
                         'room_id' => $bed->room_id,
                         'start_date' => now()->toDateString(),
+                        'end_date' => null,
                         'monthly_rent' => $bed->monthly_rent,
                         'security_deposit' => $bed->security_deposit,
                         'status' => 'ACTIVE',
@@ -976,30 +980,14 @@ class SubAdminController extends Controller
             ->orderBy('room_number')
             ->paginate(100);
 
-        $roomsData = collect($roomsPaginated->items())->map(function ($room) {
+        $roomService = app(\App\Services\RoomService::class);
+
+        $roomsData = collect($roomsPaginated->items())->map(function ($room) use ($roomService) {
             $totalBeds = $room->beds->count() > 0 ? $room->beds->count() : $room->max_beds;
+            $claimedStudentIds = [];
 
-            $bedsData = $room->beds->map(function ($bed) use ($room) {
-                // 1. Check direct bed student or active allocation relation
-                $student = $bed->student ?? $bed->activeAllocation?->student;
-
-                // 2. Check room allocations table
-                if (!$student) {
-                    $alloc = RoomAllocation::where('bed_id', $bed->id)->where('status', 'ACTIVE')->latest()->first()
-                        ?? RoomAllocation::where('bed_id', $bed->id)->latest()->first();
-                    if ($alloc && $alloc->student) {
-                        $student = $alloc->student;
-                    }
-                }
-
-                // 3. Check room students
-                if (!$student && $room->students && $room->students->isNotEmpty()) {
-                    $student = $room->students->firstWhere('bed_id', $bed->id);
-                    if (!$student && $room->students->count() === 1 && $room->beds->count() <= 2) {
-                        $student = $room->students->first();
-                    }
-                }
-
+            $bedsData = $room->beds->map(function ($bed) use ($room, $roomService, &$claimedStudentIds) {
+                $student = $roomService->resolveActiveStudentForBed($room, $bed, $claimedStudentIds);
                 $isOccupied = ($student !== null);
 
                 // Extract profile photo url (authenticated route)
