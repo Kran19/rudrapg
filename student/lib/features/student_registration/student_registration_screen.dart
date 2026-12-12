@@ -341,8 +341,8 @@ class _StudentRegistrationScreenState
       _showError('Password and Confirm Password do not match.');
       return;
     }
-    if (aadhaarDigits.isNotEmpty && aadhaarDigits.length != 12) {
-      _showError('If provided, Aadhaar card number must be 12 digits.');
+    if (aadhaarDigits.length != 12) {
+      _showError('Please enter a valid 12-digit Aadhaar card number.');
       return;
     }
     if (secondaryIdCode.isNotEmpty &&
@@ -374,15 +374,12 @@ class _StudentRegistrationScreenState
       _showError('Please upload your Student Profile Passport Photo.');
       return;
     }
-    final hasAnyGovernmentId = aadhaarDigits.isNotEmpty ||
-        secondaryIdCode.isNotEmpty ||
-        _aadhaarFrontBytes != null ||
-        _aadhaarBackBytes != null ||
-        _panCardBytes != null;
-    if (!hasAnyGovernmentId) {
-      _showError(
-        'Please provide at least one Government ID proof (Aadhaar Card, PAN Card, Election Card, or Driving License).',
-      );
+    if (_aadhaarFrontBytes == null) {
+      _showError('Please upload your Aadhaar Card (Front) image.');
+      return;
+    }
+    if (_aadhaarBackBytes == null) {
+      _showError('Please upload your Aadhaar Card (Back) image.');
       return;
     }
 
@@ -700,13 +697,13 @@ class _StudentRegistrationScreenState
               Text('KYC Identification', style: AppTypography.titleLarge),
               const SizedBox(height: 4),
               Text(
-                'Provide any one or more valid Government ID proofs (Aadhaar, PAN Card, Election Card, or Driving License). All individual ID fields are optional.',
+                'Aadhaar Card is mandatory. PAN Card, Election Card, or Driving License are optional.',
                 style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
               ),
               const SizedBox(height: AppSpacing.md),
               CustomTextField(
-                label: 'Aadhaar Card Number (Optional)',
-                hint: '12-digit Aadhaar Number (Optional)',
+                label: 'Aadhaar Card Number *',
+                hint: '12-digit Aadhaar Number',
                 prefixIcon: Icons.badge_outlined,
                 keyboardType: TextInputType.number,
                 controller: _aadhaarController,
@@ -779,7 +776,7 @@ class _StudentRegistrationScreenState
               ),
               const SizedBox(height: AppSpacing.md),
               _buildUploadCard(
-                title: 'Aadhaar Card (Front) — Optional',
+                title: 'Aadhaar Card (Front) *',
                 file: _aadhaarFront,
                 bytes: _aadhaarFrontBytes,
                 icon: Icons.file_present_rounded,
@@ -795,7 +792,7 @@ class _StudentRegistrationScreenState
               ),
               const SizedBox(height: AppSpacing.md),
               _buildUploadCard(
-                title: 'Aadhaar Card (Back) — Optional',
+                title: 'Aadhaar Card (Back) *',
                 file: _aadhaarBack,
                 bytes: _aadhaarBackBytes,
                 icon: Icons.file_present_rounded,
