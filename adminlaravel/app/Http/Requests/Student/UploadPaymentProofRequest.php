@@ -11,6 +11,15 @@ class UploadPaymentProofRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        if ($this->has('utr_number')) {
+            $this->merge([
+                'utr_number' => strtoupper(trim((string) $this->utr_number)),
+            ]);
+        }
+    }
+
     public function rules(): array
     {
         return [

@@ -14,6 +14,7 @@ use App\Models\StudentDocument;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\ValidationException;
 
 class StudentService
 {
@@ -126,7 +127,27 @@ class StudentService
 
     public function uploadPaymentProof(Student $student, array $data): Payment
     {
-        return DB::transaction(function () use ($student, $data) {
+        $utrNumber = strtoupper(trim((string) ($data['utr_number'] ?? '')));
+
+        return DB::transaction(function () use ($student, $data, $utrNumber) {
+            if ($utrNumber !== '') {
+                $duplicateProof = PaymentProof::with('payment')
+                    ->whereRaw('UPPER(TRIM(utr_number)) = ?', [$utrNumber])
+                    ->whereHas('payment', function ($q) {
+                        $q->whereNotIn('status', ['REJECTED']);
+                    })
+                    ->whereNotIn('status', ['REJECTED'])
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($duplicateProof) {
+                    $existingStatus = strtoupper((string) ($duplicateProof->payment?->status ?? $duplicateProof->status ?? 'PENDING'));
+                    throw ValidationException::withMessages([
+                        'utr_number' => ["Duplicate UTR: Transaction ID {$utrNumber} has already been submitted ({$existingStatus})."],
+                    ]);
+                }
+            }
+
             $txRef = 'PAY-'.date('Y').'-'.rand(1000, 9999);
 
             $rentDue = (float)$student->effective_rent_due;
@@ -159,7 +180,7 @@ class StudentService
 
             PaymentProof::create([
                 'payment_id' => $payment->id,
-                'utr_number' => $data['utr_number'],
+                'utr_number' => $utrNumber !== '' ? $utrNumber : $data['utr_number'],
                 'screenshot_path' => $data['screenshot_path'] ?? 'uploads/proofs/proof.png',
                 'status' => 'PENDING',
             ]);
