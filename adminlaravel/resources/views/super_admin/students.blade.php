@@ -165,7 +165,7 @@
                         <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Room (Change Allocation)</label>
                         <select name="room_id" x-model="editForm.room_id" @change="editForm.bed_id = ''" class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none text-slate-900 dark:text-slate-100">
                             <option value="">-- Keep / Select Room --</option>
-                            <template x-for="r in roomsForBranch(editForm.branch_id)" :key="r.id">
+                            <template x-for="r in editForm.roomsForBranch(editForm.branch_id)" :key="r.id">
                                 <option :value="String(r.id)" x-text="'Room ' + r.room_number + ' (' + r.sharing_type + ')'"></option>
                             </template>
                         </select>
@@ -174,7 +174,7 @@
                         <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Bed (Available / Current)</label>
                         <select name="bed_id" x-model="editForm.bed_id" class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none text-slate-900 dark:text-slate-100">
                             <option value="">-- Keep / Select Bed --</option>
-                            <template x-for="b in bedsForRoom(editForm.room_id)" :key="b.id">
+                            <template x-for="b in editForm.bedsForRoom(editForm.room_id)" :key="b.id">
                                 <option :value="String(b.id)"
                                         :disabled="b.status !== 'AVAILABLE' && String(b.id) !== String(editForm.original_bed_id)"
                                         x-text="b.bed_code + (String(b.id) === String(editForm.original_bed_id) ? ' (Current)' : (b.status === 'AVAILABLE' ? ' (Available)' : ' (' + b.status + ')'))"></option>
