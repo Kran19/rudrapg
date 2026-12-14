@@ -13,7 +13,15 @@
          lightboxTitle: '', 
          kycModalOpen: false,
          kycModalData: { name: '', profile_photo: '', aadhaar_front: '', aadhaar_back: '', pan_card: '', secondary_id_label: 'PAN / Election Card / DL' },
-         editStudentModalOpen: false, 
+         editStudentModalOpen: false,
+         roomsCatalog: window.__ROOMS_CATALOG__ || [],
+         roomsForBranch(branchId) {
+             return (this.roomsCatalog || []).filter(r => String(r.branch_id) === String(branchId));
+         },
+         bedsForRoom(roomId) {
+             var rm = (this.roomsCatalog || []).find(r => String(r.id) === String(roomId));
+             return rm ? rm.beds : [];
+         },
          editForm: { 
              db_id: '', 
              full_name: '', 
@@ -22,15 +30,7 @@
              branch_id: '',
              room_id: '',
              bed_id: '',
-             original_bed_id: '',
-             roomsCatalog: window.__ROOMS_CATALOG__ || [],
-             roomsForBranch(branchId) {
-                 return this.roomsCatalog.filter(r => String(r.branch_id) === String(branchId));
-             },
-             bedsForRoom(roomId) {
-                 var rm = this.roomsCatalog.find(r => String(r.id) === String(roomId));
-                 return rm ? rm.beds : [];
-             }, 
+             original_bed_id: '', 
              raw_joining_date: '', 
              aadhaar_number: '', 
              pan_number: '', 
@@ -50,7 +50,7 @@
      @open-lightbox.window="lightboxSrc = $event.detail.src; lightboxTitle = $event.detail.title; lightboxOpen = true"
      @open-kyc-modal.window="kycModalData = { ...$event.detail }; kycModalOpen = true"
      @close-kyc-modal.window="kycModalOpen = false"
-     @open-edit-student-modal.window="editForm = { ...$event.detail }; editStudentModalOpen = true"
+     @open-edit-student-modal.window="editForm = { ...$event.detail, branch_id: $event.detail.branch_id ? String($event.detail.branch_id) : '', room_id: $event.detail.room_id ? String($event.detail.room_id) : '', bed_id: $event.detail.bed_id ? String($event.detail.bed_id) : '', original_bed_id: $event.detail.bed_id ? String($event.detail.bed_id) : '' }; editStudentModalOpen = true"
      @close-edit-student-modal.window="editStudentModalOpen = false">
 
 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
@@ -165,7 +165,7 @@
                         <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Room (Change Allocation)</label>
                         <select name="room_id" x-model="editForm.room_id" @change="editForm.bed_id = ''" class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none text-slate-900 dark:text-slate-100">
                             <option value="">-- Keep / Select Room --</option>
-                            <template x-for="r in editForm.roomsForBranch(editForm.branch_id)" :key="r.id">
+                            <template x-for="r in roomsForBranch(editForm.branch_id)" :key="r.id">
                                 <option :value="String(r.id)" x-text="'Room ' + r.room_number + ' (' + r.sharing_type + ')'"></option>
                             </template>
                         </select>
@@ -174,7 +174,7 @@
                         <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Bed (Available / Current)</label>
                         <select name="bed_id" x-model="editForm.bed_id" class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none text-slate-900 dark:text-slate-100">
                             <option value="">-- Keep / Select Bed --</option>
-                            <template x-for="b in editForm.bedsForRoom(editForm.room_id)" :key="b.id">
+                            <template x-for="b in bedsForRoom(editForm.room_id)" :key="b.id">
                                 <option :value="String(b.id)"
                                         :disabled="b.status !== 'AVAILABLE' && String(b.id) !== String(editForm.original_bed_id)"
                                         x-text="b.bed_code + (String(b.id) === String(editForm.original_bed_id) ? ' (Current)' : (b.status === 'AVAILABLE' ? ' (Available)' : ' (' + b.status + ')'))"></option>
