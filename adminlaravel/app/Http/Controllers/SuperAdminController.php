@@ -987,6 +987,9 @@ class SuperAdminController extends Controller
                 'emergency_contact' => $student->emergency_contact ?? '',
                 'current_address' => $student->current_address ?? '',
                 'initial_meter_reading' => (float)($student->initial_meter_reading ?? 0),
+                'branch_id' => $student->branch_id,
+                'room_id' => $student->room_id,
+                'bed_id' => $student->bed_id,
                 'branch_name' => $student->branch ? $student->branch->name : 'N/A',
                 'room_bed' => ($student->room ? 'Room '.$student->room->room_number : 'Unassigned').($student->bed ? ' ('.$student->bed->bed_code.')' : ''),
                 'joining_date' => $student->joining_date ? $student->joining_date->format('d M Y') : 'N/A',
@@ -1011,8 +1014,32 @@ class SuperAdminController extends Controller
         });
 
         $allBranches = Branch::all();
+        $roomsWithBeds = Room::with(['beds' => fn ($q) => $q->orderBy('bed_code')])
+            ->orderBy('floor_number')
+            ->orderBy('room_number')
+            ->get()
+            ->map(function ($r) {
+                return [
+                    'id' => $r->id,
+                    'branch_id' => $r->branch_id,
+                    'room_number' => (string) $r->room_number,
+                    'floor_number' => (int) $r->floor_number,
+                    'sharing_type' => $r->sharing_type,
+                    'beds' => $r->beds->map(fn ($b) => [
+                        'id' => $b->id,
+                        'bed_code' => $b->bed_code,
+                        'status' => strtoupper((string) $b->status),
+                        'monthly_rent' => (float) $b->monthly_rent,
+                        'security_deposit' => (float) $b->security_deposit,
+                    ])->values()->all(),
+                ];
+            })->values()->all();
 
-        return view('super_admin.students', ['students' => $studentsData, 'allBranches' => $allBranches]);
+        return view('super_admin.students', [
+            'students' => $studentsData,
+            'allBranches' => $allBranches,
+            'roomsWithBeds' => $roomsWithBeds,
+        ]);
     }
 
     public function updateStudent(Request $request, $id)
@@ -1024,6 +1051,8 @@ class SuperAdminController extends Controller
             'phone' => ['required', 'string', 'max:20'],
             'email' => ['nullable', 'email', 'max:255'],
             'branch_id' => ['nullable', 'exists:branches,id'],
+            'room_id' => ['nullable', 'exists:rooms,id'],
+            'bed_id' => ['nullable', 'exists:beds,id'],
             'joining_date' => ['nullable', 'date'],
             'aadhaar_number' => ['nullable', 'string', 'max:30'],
             'pan_number' => ['nullable', 'string', 'max:40'],
@@ -1044,11 +1073,61 @@ class SuperAdminController extends Controller
             $validated['branch_id'] = $student->branch_id;
         }
 
-        $studentUpdateData = collect($validated)->except(['monthly_rent', 'security_deposit'])->toArray();
+        $studentUpdateData = collect($validated)->except(['monthly_rent', 'security_deposit', 'room_id', 'bed_id'])->toArray();
         if (array_key_exists('aadhaar_number', $studentUpdateData)) {
             $studentUpdateData['aadhaar_number'] = (string) ($studentUpdateData['aadhaar_number'] ?? '');
         }
-        $student->update($studentUpdateData);
+
+        $targetBedId = $request->filled('bed_id') ? (int) $request->input('bed_id') : null;
+        if ($targetBedId && $targetBedId !== (int) $student->bed_id) {
+            $newBed = Bed::with('room')->findOrFail($targetBedId);
+            if (!$newBed->room || (int) $newBed->room->branch_id !== (int) $validated['branch_id']) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Selected bed does not belong to the selected PG branch.',
+                ], 422);
+            }
+            $occupiedByOther = Student::where('bed_id', $newBed->id)
+                ->where('id', '!=', $student->id)
+                ->whereNotIn('status', ['EXITED', 'VACATED', 'REJECTED'])
+                ->exists();
+            if ($occupiedByOther || strtoupper((string) $newBed->status) === 'MAINTENANCE') {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => "Bed {$newBed->bed_code} is already occupied or under maintenance.",
+                ], 422);
+            }
+
+            DB::transaction(function () use ($student, $studentUpdateData, $newBed) {
+                app(\App\Services\RoomService::class)->releasePreviousBedForStudent($student, (int) $newBed->id);
+
+                $studentUpdateData['room_id'] = $newBed->room_id;
+                $studentUpdateData['bed_id'] = $newBed->id;
+                $student->update($studentUpdateData);
+
+                $newBed->update(['status' => 'OCCUPIED']);
+                if ($newBed->room && $newBed->room->status !== 'MAINTENANCE') {
+                    $availCount = Bed::where('room_id', $newBed->room_id)->where('status', 'AVAILABLE')->count();
+                    $newBed->room->update(['status' => $availCount === 0 ? 'FULL' : 'AVAILABLE']);
+                }
+
+                \App\Models\RoomAllocation::updateOrCreate(
+                    ['student_id' => $student->id, 'bed_id' => $newBed->id],
+                    [
+                        'branch_id' => $student->branch_id,
+                        'room_id' => $newBed->room_id,
+                        'start_date' => now()->toDateString(),
+                        'end_date' => null,
+                        'monthly_rent' => $newBed->monthly_rent,
+                        'security_deposit' => $newBed->security_deposit,
+                        'status' => 'ACTIVE',
+                        'allocated_by' => auth()->id(),
+                    ]
+                );
+            });
+        } else {
+            $student->update($studentUpdateData);
+        }
 
         if ($request->filled('monthly_rent') || $request->filled('security_deposit')) {
             if ($student->bed) {

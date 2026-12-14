@@ -16,7 +16,18 @@
              full_name: '', 
              phone: '', 
              email: '', 
-             branch_id: '', 
+             branch_id: '',
+             room_id: '',
+             bed_id: '',
+             original_bed_id: '',
+             roomsCatalog: @json($roomsWithBeds ?? []),
+             roomsForBranch(branchId) {
+                 return this.roomsCatalog.filter(r => String(r.branch_id) === String(branchId));
+             },
+             bedsForRoom(roomId) {
+                 var rm = this.roomsCatalog.find(r => String(r.id) === String(roomId));
+                 return rm ? rm.beds : [];
+             }, 
              raw_joining_date: '', 
              aadhaar_number: '', 
              pan_number: '', 
@@ -141,10 +152,30 @@
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Assigned PG Branch *</label>
-                        <select name="branch_id" required x-model="editForm.branch_id" class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none text-slate-900 dark:text-slate-100">
+                        <select name="branch_id" required x-model="editForm.branch_id" @change="editForm.room_id = ''; editForm.bed_id = ''" class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none text-slate-900 dark:text-slate-100">
                             @foreach($allBranches as $branch)
                                 <option value="{{ $branch->id }}">{{ $branch->name }}</option>
                             @endforeach
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Room (Change Allocation)</label>
+                        <select name="room_id" x-model="editForm.room_id" @change="editForm.bed_id = ''" class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none text-slate-900 dark:text-slate-100">
+                            <option value="">-- Keep / Select Room --</option>
+                            <template x-for="r in roomsForBranch(editForm.branch_id)" :key="r.id">
+                                <option :value="String(r.id)" x-text="'Room ' + r.room_number + ' (' + r.sharing_type + ')'"></option>
+                            </template>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Bed (Available / Current)</label>
+                        <select name="bed_id" x-model="editForm.bed_id" class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none text-slate-900 dark:text-slate-100">
+                            <option value="">-- Keep / Select Bed --</option>
+                            <template x-for="b in bedsForRoom(editForm.room_id)" :key="b.id">
+                                <option :value="String(b.id)"
+                                        :disabled="b.status !== 'AVAILABLE' && String(b.id) !== String(editForm.original_bed_id)"
+                                        x-text="b.bed_code + (String(b.id) === String(editForm.original_bed_id) ? ' (Current)' : (b.status === 'AVAILABLE' ? ' (Available)' : ' (' + b.status + ')'))"></option>
+                            </template>
                         </select>
                     </div>
                     <div class="sm:col-span-2">
