@@ -4,6 +4,9 @@
 @section('page_title', 'Master Student Directory (All Branches)')
 
 @section('content')
+<script>
+    window.__ROOMS_CATALOG__ = @json($roomsWithBeds ?? []);
+</script>
 <div x-data="{ 
          lightboxOpen: false, 
          lightboxSrc: '', 
@@ -20,7 +23,7 @@
              room_id: '',
              bed_id: '',
              original_bed_id: '',
-             roomsCatalog: @json($roomsWithBeds ?? []),
+             roomsCatalog: window.__ROOMS_CATALOG__ || [],
              roomsForBranch(branchId) {
                  return this.roomsCatalog.filter(r => String(r.branch_id) === String(branchId));
              },
