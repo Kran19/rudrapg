@@ -442,20 +442,43 @@ class SubAdminController extends Controller
                 ];
             });
 
-        $availableBeds = Bed::with('room')
-            ->where('status', 'AVAILABLE')
-            ->whereHas('room', function($q) use ($branch, $branchIds) {
+        $branchRooms = Room::with([
+            'beds.student',
+            'beds.activeAllocation.student',
+            'students',
+        ])
+            ->where(function ($q) use ($branch, $branchIds) {
                 $this->applyBranchScope($q, $branch?->id, $branchIds);
             })
-            ->get()
-            ->map(function ($b) {
-                return [
+            ->orderBy('floor_number')
+            ->orderBy('room_number')
+            ->get();
+
+        $roomService = app(\App\Services\RoomService::class);
+        $availableBeds = collect();
+
+        foreach ($branchRooms as $rm) {
+            $claimedIds = [];
+            foreach ($rm->beds->sortBy('bed_code') as $b) {
+                if (strtoupper((string) $b->status) === 'MAINTENANCE') {
+                    continue;
+                }
+                $occupant = $roomService->resolveActiveStudentForBed($rm, $b, $claimedIds);
+                if ($occupant !== null) {
+                    continue;
+                }
+                // Heal stale OCCUPIED/RESERVED status on genuinely unallocated beds
+                if (strtoupper((string) $b->status) !== 'AVAILABLE') {
+                    $b->update(['status' => 'AVAILABLE']);
+                }
+                $availableBeds->push([
                     'id' => $b->id,
-                    'label' => 'Room ' . ($b->room ? $b->room->room_number : 'N/A') . ' (' . $b->bed_code . ') - ₹' . number_format($b->monthly_rent) . '/mo',
-                    'monthly_rent' => (float)$b->monthly_rent,
-                    'security_deposit' => (float)$b->security_deposit,
-                ];
-            });
+                    'label' => 'Room ' . $rm->room_number . ' (' . $b->bed_code . ') - ₹' . number_format($b->monthly_rent) . '/mo',
+                    'monthly_rent' => (float) $b->monthly_rent,
+                    'security_deposit' => (float) $b->security_deposit,
+                ]);
+            }
+        }
 
         return view('sub_admin.verifications', [
             'queue' => $queue,
