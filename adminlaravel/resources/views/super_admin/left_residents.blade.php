@@ -53,6 +53,7 @@
         }
     }"
     @open-lightbox.window="lightboxSrc = $event.detail.src; lightboxTitle = $event.detail.title; lightboxOpen = true"
+    @open-edit-exited-modal.window="editExitedForm = { ...$event.detail }; editExitedModalOpen = true"
     class="space-y-6">
 
     <!-- Top Header & Actions -->
@@ -740,8 +741,7 @@
                     if (!target) return;
                     e.stopPropagation();
                     var d = cell.getData();
-                    var alpine = Alpine.$data(document.querySelector('[x-data]'));
-                    alpine.editExitedForm = {
+                    window.dispatchEvent(new CustomEvent('open-edit-exited-modal', { detail: {
                         db_id: d.db_id,
                         full_name: d.full_name || '',
                         phone: d.phone || '',
@@ -760,8 +760,7 @@
                         parent_phone: (d.parent_phone && d.parent_phone !== 'N/A') ? d.parent_phone : '',
                         emergency_contact: (d.emergency_contact && d.emergency_contact !== 'N/A') ? d.emergency_contact : '',
                         current_address: (d.current_address && d.current_address !== 'N/A') ? d.current_address : ''
-                    };
-                    alpine.editExitedModalOpen = true;
+                    } }));
                 }
             },
             {
