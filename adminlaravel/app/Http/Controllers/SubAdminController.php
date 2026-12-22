@@ -1367,11 +1367,37 @@ class SubAdminController extends Controller
         }
 
         DB::transaction(function () use ($payment) {
-            $isPartial = (float)($payment->remaining_amount ?? 0) > 0;
-            $newStatus = $isPartial ? 'PARTIALLY_PAID' : 'VERIFIED';
+            $student = $payment->student;
+            $paidAmount = max(0.0, (float) ($payment->amount ?? 0));
+
+            $newRentDue = 0.0;
+            $newDepositDue = 0.0;
+
+            if ($student) {
+                $currRentDue = max(0.0, (float) $student->effective_rent_due);
+                $currDepositDue = max(0.0, (float) ($student->deposit_balance_due ?? 0));
+
+                $rentDeduct = min($currRentDue, $paidAmount);
+                $leftoverAfterRent = max(0.0, $paidAmount - $rentDeduct);
+                $depositDeduct = min($currDepositDue, $leftoverAfterRent);
+
+                $newRentDue = max(0.0, round($currRentDue - $rentDeduct, 2));
+                $newDepositDue = max(0.0, round($currDepositDue - $depositDeduct, 2));
+
+                $student->update([
+                    'rent_balance_due' => $newRentDue,
+                    'deposit_balance_due' => $newDepositDue,
+                    'rent_status' => $newRentDue <= 0 ? 'PAID' : ($paidAmount > 0 ? 'PARTIALLY_PAID' : $student->rent_status),
+                    'deposit_status' => $newDepositDue <= 0 ? 'PAID' : ($depositDeduct > 0 ? 'PARTIALLY_PAID' : $student->deposit_status),
+                ]);
+            }
+
+            $totalRemainingAfter = $newRentDue + $newDepositDue;
+            $newStatus = $totalRemainingAfter > 0 ? 'PARTIALLY_PAID' : 'VERIFIED';
 
             $payment->update([
                 'status' => $newStatus,
+                'remaining_amount' => $totalRemainingAfter,
                 'paid_at' => now(),
             ]);
 
@@ -1380,13 +1406,6 @@ class SubAdminController extends Controller
                     'status' => 'VERIFIED',
                     'verified_by' => Auth::id(),
                     'verified_at' => now(),
-                ]);
-            }
-
-            if ($student = $payment->student) {
-                $student->update([
-                    'rent_status' => $isPartial ? 'PARTIALLY_PAID' : 'PAID',
-                    'rent_balance_due' => (float)($payment->remaining_amount ?? 0),
                 ]);
             }
         });
