@@ -8,10 +8,31 @@
         vacateModalOpen: false,
         dossierModalOpen: false,
         settlementModalOpen: false,
+        editExitedModalOpen: false,
         lightboxOpen: false,
         lightboxSrc: '',
         lightboxTitle: '',
         dossierData: {},
+        editExitedForm: {
+            db_id: '',
+            full_name: '',
+            phone: '',
+            email: '',
+            joining_date: '',
+            exit_date: '',
+            exit_reason: 'Course Completed',
+            exit_remarks: '',
+            deposit_refund_status: 'PENDING',
+            deposit_refund_amount: 0,
+            deposit_refund_reference: '',
+            deposit_refund_date: '',
+            aadhaar_number: '',
+            pan_number: '',
+            parent_name: '',
+            parent_phone: '',
+            emergency_contact: '',
+            current_address: ''
+        },
         settlementForm: {
             db_id: '',
             name: '',
@@ -271,6 +292,111 @@
     </div>
 
     <!-- MODAL 2: Full Resident Exit Dossier Modal -->
+    <!-- MODAL: EDIT ALL EXITED RESIDENT DETAILS -->
+    <div x-show="editExitedModalOpen" x-cloak style="display: none;"
+         class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div @click.away="editExitedModalOpen = false"
+             class="bg-white dark:bg-slate-800 rounded-3xl shadow-2xl border border-slate-100 dark:border-slate-700 w-full max-w-2xl overflow-hidden max-h-[90vh] flex flex-col">
+            <div class="bg-slate-900 text-white p-5 flex items-center justify-between shrink-0">
+                <h4 class="font-bold text-base flex items-center gap-2">
+                    <i class="fa-solid fa-pen-to-square text-amber-400"></i> Edit Exited Resident: <span x-text="editExitedForm.full_name"></span>
+                </h4>
+                <button type="button" @click="editExitedModalOpen = false" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <form id="edit-exited-resident-form" class="p-6 space-y-4 overflow-y-auto">
+                <input type="hidden" name="db_id" x-model="editExitedForm.db_id">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Full Name *</label>
+                        <input type="text" name="full_name" required x-model="editExitedForm.full_name" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-slate-100">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Phone *</label>
+                        <input type="text" name="phone" required x-model="editExitedForm.phone" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-slate-100">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Email</label>
+                        <input type="email" name="email" x-model="editExitedForm.email" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-slate-100">
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Joining Date</label>
+                        <input type="date" name="joining_date" x-model="editExitedForm.joining_date" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-slate-100">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Exit Date</label>
+                        <input type="date" name="exit_date" x-model="editExitedForm.exit_date" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-slate-100">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Exit Reason</label>
+                        <input type="text" name="exit_reason" x-model="editExitedForm.exit_reason" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-slate-100">
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Refund Status</label>
+                        <select name="deposit_refund_status" x-model="editExitedForm.deposit_refund_status" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-slate-100">
+                            <option value="PENDING">PENDING</option>
+                            <option value="REFUNDED">REFUNDED</option>
+                            <option value="ADJUSTED">ADJUSTED</option>
+                            <option value="FORFEITED">FORFEITED</option>
+                            <option value="PARTIAL">PARTIAL</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Refund Amount (₹)</label>
+                        <input type="number" step="0.01" name="deposit_refund_amount" x-model="editExitedForm.deposit_refund_amount" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-slate-100">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Refund Ref / UTR</label>
+                        <input type="text" name="deposit_refund_reference" x-model="editExitedForm.deposit_refund_reference" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-slate-100">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Refund Date</label>
+                        <input type="date" name="deposit_refund_date" x-model="editExitedForm.deposit_refund_date" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-slate-100">
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Aadhaar No.</label>
+                        <input type="text" name="aadhaar_number" x-model="editExitedForm.aadhaar_number" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-slate-100">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">PAN / Election / DL No.</label>
+                        <input type="text" name="pan_number" x-model="editExitedForm.pan_number" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-slate-100">
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Parent Name</label>
+                        <input type="text" name="parent_name" x-model="editExitedForm.parent_name" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-slate-100">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Parent Phone</label>
+                        <input type="text" name="parent_phone" x-model="editExitedForm.parent_phone" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-slate-100">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Emergency Contact</label>
+                        <input type="text" name="emergency_contact" x-model="editExitedForm.emergency_contact" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-slate-100">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Permanent Address</label>
+                    <textarea name="current_address" rows="2" x-model="editExitedForm.current_address" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-slate-100"></textarea>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Exit Remarks</label>
+                    <textarea name="exit_remarks" rows="2" x-model="editExitedForm.exit_remarks" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-slate-100"></textarea>
+                </div>
+                <div class="flex justify-end gap-3 pt-3 border-t border-slate-100 dark:border-slate-700">
+                    <button type="button" @click="editExitedModalOpen = false" class="px-4 py-2 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl">Cancel</button>
+                    <button type="submit" class="px-5 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-md">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <div x-show="dossierModalOpen" style="display: none;" 
          x-transition:enter="transition ease-out duration-200"
          x-transition:enter-start="opacity-0"
@@ -600,9 +726,42 @@
             {
                 title: "Exit Reason", 
                 field: "exit_reason", 
-                minWidth: 140,
+                minWidth: 195,
                 formatter: function(cell) {
-                    return `<span class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200">${escHtml(cell.getValue())}</span>`;
+                    return `<div class="flex items-center justify-between gap-2">
+                        <span class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200">${escHtml(cell.getValue())}</span>
+                        <button type="button" class="btn-edit-exited px-2 py-1 bg-amber-500 hover:bg-amber-600 text-slate-950 rounded-lg text-[11px] font-bold transition-all flex items-center gap-1 cursor-pointer shrink-0" title="Edit All Exited Resident Details">
+                            <i class="fa-solid fa-pen-to-square"></i> Edit
+                        </button>
+                    </div>`;
+                },
+                cellClick: function(e, cell) {
+                    var target = e.target.closest('.btn-edit-exited');
+                    if (!target) return;
+                    e.stopPropagation();
+                    var d = cell.getData();
+                    var alpine = Alpine.$data(document.querySelector('[x-data]'));
+                    alpine.editExitedForm = {
+                        db_id: d.db_id,
+                        full_name: d.full_name || '',
+                        phone: d.phone || '',
+                        email: (d.email && d.email !== 'N/A') ? d.email : '',
+                        joining_date: d.raw_joining_date || '',
+                        exit_date: d.raw_exit_date || '',
+                        exit_reason: d.exit_reason || 'Course Completed',
+                        exit_remarks: (d.exit_remarks && d.exit_remarks !== 'No remarks recorded') ? d.exit_remarks : '',
+                        deposit_refund_status: d.deposit_refund_status || 'PENDING',
+                        deposit_refund_amount: d.deposit_refund_amount || 0,
+                        deposit_refund_reference: (d.deposit_refund_reference && d.deposit_refund_reference !== 'N/A') ? d.deposit_refund_reference : '',
+                        deposit_refund_date: d.raw_exit_date || '',
+                        aadhaar_number: (d.aadhaar_number && d.aadhaar_number !== 'N/A') ? d.aadhaar_number : '',
+                        pan_number: (d.pan_number && d.pan_number !== 'N/A') ? d.pan_number : '',
+                        parent_name: (d.parent_name && d.parent_name !== 'N/A') ? d.parent_name : '',
+                        parent_phone: (d.parent_phone && d.parent_phone !== 'N/A') ? d.parent_phone : '',
+                        emergency_contact: (d.emergency_contact && d.emergency_contact !== 'N/A') ? d.emergency_contact : '',
+                        current_address: (d.current_address && d.current_address !== 'N/A') ? d.current_address : ''
+                    };
+                    alpine.editExitedModalOpen = true;
                 }
             },
             {
@@ -742,6 +901,32 @@
         .catch(err => {
             toastr.error("Server error while processing resident exit.");
         });
+    });
+
+    // Handle Edit Exited Resident Form Submit
+    document.getElementById("edit-exited-resident-form")?.addEventListener("submit", function(e) {
+        e.preventDefault();
+        var studentId = this.querySelector('[name="db_id"]').value;
+        var formData = new FormData(this);
+
+        fetch(appUrl("super-admin/left-residents/" + studentId + "/update"), {
+            method: "POST",
+            headers: {
+                "X-CSRF-TOKEN": "{{ csrf_token() }}",
+                "Accept": "application/json"
+            },
+            body: formData
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.status === "success") {
+                toastr.success(data.message);
+                setTimeout(() => window.location.reload(), 800);
+            } else {
+                toastr.error(data.message || "Failed to update exited resident.");
+            }
+        })
+        .catch(() => toastr.error("Server error while updating exited resident."));
     });
 
     // Handle Settlement Form Submit

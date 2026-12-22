@@ -63,6 +63,7 @@ Route::middleware(['auth', 'role:SUPER_ADMIN'])->prefix('super-admin')->name('su
     Route::delete('/students/{id}', [SuperAdminController::class, 'destroyStudent'])->name('students.destroy');
     Route::post('/students/{id}/vacate', [SuperAdminController::class, 'vacateStudent'])->name('students.vacate');
     Route::get('/left-residents', [SuperAdminController::class, 'leftResidents'])->name('left_residents');
+    Route::post('/left-residents/{id}/update', [SuperAdminController::class, 'updateLeftResident'])->name('left_residents.update');
     Route::post('/left-residents/{id}/settlement', [SuperAdminController::class, 'updateExitSettlement'])->name('left_residents.settlement');
     Route::post('/left-residents/{id}/reinstate', [SuperAdminController::class, 'reinstateStudent'])->name('left_residents.reinstate');
     
@@ -127,6 +128,7 @@ Route::middleware(['auth', 'role:SUPER_ADMIN,SUB_ADMIN'])->prefix('sub-admin')->
     Route::post('/students/{id}/update', [SubAdminController::class, 'updateStudent'])->name('students.update');
     Route::post('/students/{id}/vacate', [SubAdminController::class, 'vacateStudent'])->name('students.vacate');
     Route::get('/left-residents', [SubAdminController::class, 'leftResidents'])->name('left_residents');
+    Route::post('/left-residents/{id}/update', [SubAdminController::class, 'updateLeftResident'])->name('left_residents.update');
     Route::post('/left-residents/{id}/settlement', [SubAdminController::class, 'updateExitSettlement'])->name('left_residents.settlement');
     Route::post('/left-residents/{id}/reinstate', [SubAdminController::class, 'reinstateStudent'])->name('left_residents.reinstate');
     Route::post('/students/{id}/reset-password', [SubAdminController::class, 'directResetPassword'])->name('students.reset_password');

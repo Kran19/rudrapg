@@ -3180,6 +3180,67 @@ class SubAdminController extends Controller
         ]);
     }
 
+    public function updateLeftResident(Request $request, $id)
+    {
+        $student = Student::withTrashed()->findOrFail($id);
+        $branchIds = $this->getAuthorizedBranchIds();
+
+        if (!in_array($student->branch_id, $branchIds)) {
+            return response()->json(['status' => 'error', 'message' => 'Unauthorized access: Cannot edit resident of another branch.'], 403);
+        }
+
+        $validated = $request->validate([
+            'full_name' => ['required', 'string', 'max:255'],
+            'phone' => ['required', 'string', 'max:20'],
+            'email' => ['nullable', 'email', 'max:255'],
+            'joining_date' => ['nullable', 'date'],
+            'exit_date' => ['nullable', 'date'],
+            'exit_reason' => ['nullable', 'string', 'max:255'],
+            'exit_remarks' => ['nullable', 'string', 'max:1000'],
+            'deposit_refund_status' => ['required', 'string', 'in:REFUNDED,PENDING,ADJUSTED,FORFEITED,PARTIAL'],
+            'deposit_refund_amount' => ['nullable', 'numeric', 'min:0'],
+            'deposit_refund_reference' => ['nullable', 'string', 'max:255'],
+            'deposit_refund_date' => ['nullable', 'date'],
+            'aadhaar_number' => ['nullable', 'string', 'max:30'],
+            'pan_number' => ['nullable', 'string', 'max:40'],
+            'parent_name' => ['nullable', 'string', 'max:255'],
+            'parent_phone' => ['nullable', 'string', 'max:20'],
+            'emergency_contact' => ['nullable', 'string', 'max:30'],
+            'current_address' => ['nullable', 'string'],
+        ]);
+
+        $validated['aadhaar_number'] = (string) ($validated['aadhaar_number'] ?? '');
+        $validated['deposit_refund_amount'] = (float) ($validated['deposit_refund_amount'] ?? 0);
+
+        DB::transaction(function () use ($student, $validated) {
+            $student->update($validated);
+
+            if ($student->user) {
+                $userUpdate = ['name' => $validated['full_name']];
+                if (!empty($validated['email'])) {
+                    $userUpdate['email'] = $validated['email'];
+                }
+                if (!empty($validated['phone'])) {
+                    $userUpdate['phone'] = $validated['phone'];
+                }
+                $student->user->update($userUpdate);
+            }
+        });
+
+        AuditLog::create([
+            'user_id' => Auth::id(),
+            'action' => 'Sub Admin Edited Exited Resident: '.$student->full_name.' (ID: '.$student->id.')',
+            'module' => 'RESIDENT_EXIT',
+            'record_id' => $student->id,
+            'ip_address' => $request->ip(),
+        ]);
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Exited resident details updated successfully.',
+        ]);
+    }
+
     public function reinstateStudent(Request $request, $id)
     {
         $student = Student::withTrashed()->findOrFail($id);
