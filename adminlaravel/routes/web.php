@@ -81,6 +81,8 @@ Route::middleware(['auth', 'role:SUPER_ADMIN'])->prefix('super-admin')->name('su
     Route::get('/password-requests', [SuperAdminController::class, 'passwordRequests'])->name('password_requests');
     Route::post('/password-requests/{id}/reset', [SuperAdminController::class, 'resetPasswordRequest'])->name('password_requests.reset');
     Route::post('/students/{id}/reset-password', [SuperAdminController::class, 'directResetPassword'])->name('students.reset_password');
+    Route::get('/terms-conditions', [SuperAdminController::class, 'termsConditions'])->name('terms_conditions');
+    Route::post('/terms-conditions/update', [SuperAdminController::class, 'updateTermsConditions'])->name('terms_conditions.update');
     Route::post('/change-password', [WebAuthController::class, 'changePassword'])->middleware('throttle:10,1')->name('change_password');
 });
 
@@ -133,5 +135,7 @@ Route::middleware(['auth', 'role:SUPER_ADMIN,SUB_ADMIN'])->prefix('sub-admin')->
     Route::post('/left-residents/{id}/settlement', [SubAdminController::class, 'updateExitSettlement'])->name('left_residents.settlement');
     Route::post('/left-residents/{id}/reinstate', [SubAdminController::class, 'reinstateStudent'])->name('left_residents.reinstate');
     Route::post('/students/{id}/reset-password', [SubAdminController::class, 'directResetPassword'])->name('students.reset_password');
+    Route::get('/terms-conditions', [SubAdminController::class, 'termsConditions'])->name('terms_conditions');
+    Route::post('/terms-conditions/update', [SubAdminController::class, 'updateTermsConditions'])->name('terms_conditions.update');
     Route::post('/change-password', [WebAuthController::class, 'changePassword'])->middleware('throttle:10,1')->name('change_password');
 });

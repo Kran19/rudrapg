@@ -21,6 +21,18 @@ Route::prefix('v1')->group(function () {
     Route::post('/branch/verify-qr', [StudentApiController::class, 'verifyBranchQr'])->middleware('throttle:30,1');
     Route::get('/branch/verify-qr', [StudentApiController::class, 'verifyBranchQr'])->middleware('throttle:30,1');
     Route::get('/branches/active-list', [StudentApiController::class, 'activeBranchesList'])->middleware('throttle:30,1');
+    Route::get('/terms-conditions', function () {
+        \App\Models\TermsCondition::seedDefaultsIfEmpty();
+        $rows = \App\Models\TermsCondition::whereIn('language', ['en', 'hi', 'gu'])->get()->keyBy('language');
+        return response()->json([
+            'status' => 'success',
+            'data' => [
+                'en' => ['title' => $rows['en']->title ?? 'Terms and Conditions', 'content' => $rows['en']->content ?? ''],
+                'hi' => ['title' => $rows['hi']->title ?? 'पीजी के नियम एवं शर्तें', 'content' => $rows['hi']->content ?? ''],
+                'gu' => ['title' => $rows['gu']->title ?? 'પીજીના નિયમો અને શરતો', 'content' => $rows['gu']->content ?? ''],
+            ],
+        ]);
+    });
 
     // Public App Version Check
     Route::get('/app-version', function () {

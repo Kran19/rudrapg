@@ -11,6 +11,7 @@ import '../auth/presentation/auth_notifier.dart';
 import '../resident/my_room_screen.dart';
 import '../settings/settings_screen.dart';
 import '../support/support_screen.dart';
+import 'terms_conditions_screen.dart';
 import 'widgets/change_password_dialog.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -216,6 +217,17 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       onTap: () {
                         Navigator.of(context).push(
                           MaterialPageRoute(builder: (context) => const SupportScreen()),
+                        );
+                      },
+                    ),
+                    const Divider(height: 20),
+                    _buildNavTile(
+                      icon: Icons.description_outlined,
+                      title: 'Terms & Conditions',
+                      subtitle: 'PG rules & policies (English / हिंदी / ગુજરાતી)',
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(builder: (context) => const TermsConditionsScreen()),
                         );
                       },
                     ),

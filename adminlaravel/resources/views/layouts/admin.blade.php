@@ -373,6 +373,14 @@
                    class="flex items-center gap-3 px-3.5 py-3 rounded-xl font-medium text-sm transition-all duration-200 {{ request()->routeIs('sub_admin.left_residents*') ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/30' : 'text-slate-400 hover:text-white hover:bg-slate-800/60' }}">
                     <i class="fa-solid fa-user-xmark w-5 text-center text-rose-400"></i> Left / Exited Residents
                 </a>
+                <a href="{{ route('sub_admin.terms_conditions') }}" 
+                   class="flex items-center gap-3 px-3.5 py-3 rounded-xl font-medium text-sm transition-all duration-200 {{ request()->routeIs('sub_admin.terms_conditions*') ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/30' : 'text-slate-400 hover:text-white hover:bg-slate-800/60' }}">
+                    <i class="fa-solid fa-file-contract w-5 text-center text-indigo-400"></i> Terms & Conditions
+                </a>
+                <a href="{{ route('super_admin.terms_conditions') }}" 
+                   class="flex items-center gap-3 px-3.5 py-3 rounded-xl font-medium text-sm transition-all duration-200 {{ request()->routeIs('super_admin.terms_conditions*') ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/30' : 'text-slate-400 hover:text-white hover:bg-slate-800/60' }}">
+                    <i class="fa-solid fa-file-contract w-5 text-center text-indigo-400"></i> Terms & Conditions
+                </a>
                 <button type="button" @click="changePasswordModalOpen = true" 
                         class="w-full flex items-center gap-3 px-3.5 py-3 rounded-xl font-medium text-sm text-slate-400 hover:text-white hover:bg-slate-800/60 transition-all duration-200">
                     <i class="fa-solid fa-key w-5 text-center text-amber-400"></i> Change Password
@@ -433,6 +441,10 @@
                         <i class="fa-solid fa-user-lock w-5 text-center"></i> Password Requests
                     </span>
                     <span id="badge-super-password-resets" class="hidden bg-amber-500 text-white text-xs font-bold px-2 py-0.5 rounded-full">0</span>
+                </a>
+                <a href="{{ route('super_admin.terms_conditions') }}" 
+                   class="flex items-center gap-3 px-3.5 py-3 rounded-xl font-medium text-sm transition-all duration-200 {{ request()->routeIs('super_admin.terms_conditions*') ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/30' : 'text-slate-400 hover:text-white hover:bg-slate-800/60' }}">
+                    <i class="fa-solid fa-file-contract w-5 text-center text-indigo-400"></i> Terms & Conditions
                 </a>
                 <button type="button" @click="changePasswordModalOpen = true" 
                         class="w-full flex items-center gap-3 px-3.5 py-3 rounded-xl font-medium text-sm text-slate-400 hover:text-white hover:bg-slate-800/60 transition-all duration-200">

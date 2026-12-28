@@ -3302,4 +3302,40 @@ class SubAdminController extends Controller
             'message' => 'Resident successfully reinstated back to Active status.',
         ]);
     }
+
+    public function termsConditions()
+    {
+        \App\Models\TermsCondition::seedDefaultsIfEmpty();
+        $terms = \App\Models\TermsCondition::whereIn('language', ['en', 'hi', 'gu'])->get()->keyBy('language');
+        return view('admin.terms_conditions', [
+            'terms' => $terms,
+            'layout' => 'layouts.admin',
+            'updateRoute' => route('sub_admin.terms_conditions.update'),
+        ]);
+    }
+
+    public function updateTermsConditions(Request $request)
+    {
+        $validated = $request->validate([
+            'en_title' => ['required', 'string', 'max:255'],
+            'en_content' => ['required', 'string'],
+            'hi_title' => ['required', 'string', 'max:255'],
+            'hi_content' => ['required', 'string'],
+            'gu_title' => ['required', 'string', 'max:255'],
+            'gu_content' => ['required', 'string'],
+        ]);
+
+        foreach (['en', 'hi', 'gu'] as $lang) {
+            \App\Models\TermsCondition::updateOrCreate(
+                ['language' => $lang],
+                [
+                    'title' => $validated["{$lang}_title"],
+                    'content' => $validated["{$lang}_content"],
+                    'updated_by' => Auth::id(),
+                ]
+            );
+        }
+
+        return back()->with('success', 'Terms & Conditions updated successfully for English, Hindi, and Gujarati.');
+    }
 }
