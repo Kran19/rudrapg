@@ -408,7 +408,7 @@
                     <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Branch *</label>
                     <select x-model="addForm.branch_id" @change="addForm.room_id = ''; addForm.bed_id = '';" required class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100">
                         <option value="">Select Branch</option>
-                        @foreach($branches as $b)
+                        @foreach(($branches ?? \App\Models\Branch::orderBy('name')->get()) as $b)
                             <option value="{{ $b->id }}">{{ $b->name }}</option>
                         @endforeach
                     </select>
