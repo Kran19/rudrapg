@@ -12,6 +12,7 @@ import '../../core/widgets/custom_button.dart';
 import '../../core/widgets/custom_card.dart';
 import '../../core/widgets/custom_text_field.dart';
 import '../home/data/student_repository.dart';
+import 'payment_receipt_service.dart';
 
 class PaymentsScreen extends ConsumerStatefulWidget {
   const PaymentsScreen({super.key});
@@ -451,6 +452,34 @@ class _PaymentsScreenState extends ConsumerState<PaymentsScreen> {
                                     style: AppTypography.caption.copyWith(color: AppColors.success, fontWeight: FontWeight.bold),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                InkWell(
+                                  onTap: () {
+                                    final profile = ref.read(studentProfileProvider).valueOrNull;
+                                    PaymentReceiptService.openOrDownloadReceipt(
+                                      payment: Map<String, dynamic>.from(item),
+                                      studentProfile: profile is Map<String, dynamic> ? profile : null,
+                                    );
+                                  },
+                                  borderRadius: BorderRadius.circular(8),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Icon(Icons.download_rounded, size: 14, color: AppColors.primary),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          'Receipt',
+                                          style: AppTypography.caption.copyWith(
+                                            color: AppColors.primary,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ],

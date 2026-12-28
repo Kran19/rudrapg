@@ -14,6 +14,29 @@
          kycModalOpen: false,
          kycModalData: { name: '', profile_photo: '', aadhaar_front: '', aadhaar_back: '', pan_card: '', secondary_id_label: 'PAN / Election Card / DL' },
          editStudentModalOpen: false,
+         addStudentModalOpen: false,
+         addSaving: false,
+         addForm: {
+             full_name: '',
+             phone: '',
+             email: '',
+             password: '',
+             branch_id: '',
+             room_id: '',
+             bed_id: '',
+             joining_date: new Date().toISOString().slice(0, 10),
+             aadhaar_number: '',
+             pan_number: '',
+             parent_name: '',
+             parent_phone: '',
+             emergency_contact: '',
+             current_address: '',
+             initial_meter_reading: 0,
+             monthly_rent: 0,
+             security_deposit: 0,
+             kyc_status: 'APPROVED',
+             rent_status: 'PENDING'
+         },
          roomsCatalog: window.__ROOMS_CATALOG__ || [],
          roomsForBranch(branchId) {
              return (this.roomsCatalog || []).filter(r => String(r.branch_id) === String(branchId));
@@ -59,6 +82,9 @@
         <p class="text-xs text-slate-500 dark:text-slate-400">Search and filter active resident students across all Rudra Group PG branches.</p>
     </div>
     <div class="flex items-center gap-2.5">
+        <button type="button" @click="addStudentModalOpen = true" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-sm transition-all flex items-center gap-2 cursor-pointer">
+            <i class="fa-solid fa-user-plus"></i> Add Student
+        </button>
         <a href="{{ route('super_admin.left_residents') }}" class="bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/60 dark:hover:bg-rose-900/60 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800 text-xs font-bold px-3.5 py-2.5 rounded-xl transition-all flex items-center gap-2">
             <i class="fa-solid fa-person-walking-dashed-line-arrow-right"></i> Left Residents Ledger
         </a>
@@ -298,6 +324,161 @@
                         <i class="fa-solid fa-floppy-disk"></i> Save Changes
                     </button>
                 </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Alpine.js Modal: Add New Student -->
+<div x-show="addStudentModalOpen"
+     x-transition:enter="transition ease-out duration-200"
+     x-transition:enter-start="opacity-0"
+     x-transition:enter-end="opacity-100"
+     x-transition:leave="transition ease-in duration-150"
+     x-transition:leave-start="opacity-100"
+     x-transition:leave-end="opacity-0"
+     class="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/75 backdrop-blur-sm overflow-y-auto"
+     style="display: none;">
+
+    <div @click.away="addStudentModalOpen = false"
+         class="relative w-full max-w-2xl bg-white dark:bg-slate-800 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden my-8">
+
+        <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+            <h4 class="font-bold text-sm tracking-wide flex items-center gap-2">
+                <i class="fa-solid fa-user-plus text-blue-400"></i>
+                Add New Student (Super Admin)
+            </h4>
+            <button type="button" @click="addStudentModalOpen = false" class="text-slate-400 hover:text-white p-1 rounded-lg">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+        </div>
+
+        <form @submit.prevent="
+            addSaving = true;
+            fetch('{{ route('super_admin.students.store') }}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content
+                },
+                body: JSON.stringify(addForm)
+            })
+            .then(async r => {
+                const data = await r.json();
+                if (!r.ok) {
+                    const firstErr = data.errors ? Object.values(data.errors)[0][0] : (data.message || 'Validation failed');
+                    throw new Error(firstErr);
+                }
+                return data;
+            })
+            .then(data => {
+                if (typeof toastr !== 'undefined') toastr.success(data.message || 'Student added!');
+                addStudentModalOpen = false;
+                setTimeout(() => window.location.reload(), 600);
+            })
+            .catch(err => {
+                if (typeof toastr !== 'undefined') toastr.error(err.message || 'Failed to add student');
+                else alert(err.message || 'Failed to add student');
+            })
+            .finally(() => { addSaving = false; });
+        " class="p-6 max-h-[80vh] overflow-y-auto space-y-5">
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Full Name *</label>
+                    <input type="text" x-model="addForm.full_name" required class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Phone Number *</label>
+                    <input type="text" x-model="addForm.phone" required class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Email (Optional)</label>
+                    <input type="email" x-model="addForm.email" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Login Password (Default: Rudra@123)</label>
+                    <input type="text" x-model="addForm.password" placeholder="Leave blank for Rudra@123" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100">
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2 border-t border-slate-100 dark:border-slate-700">
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Branch *</label>
+                    <select x-model="addForm.branch_id" @change="addForm.room_id = ''; addForm.bed_id = '';" required class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100">
+                        <option value="">Select Branch</option>
+                        @foreach($branches as $b)
+                            <option value="{{ $b->id }}">{{ $b->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Room (Optional)</label>
+                    <select x-model="addForm.room_id" @change="addForm.bed_id = '';" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100">
+                        <option value="">Select Room</option>
+                        <template x-for="rm in roomsForBranch(addForm.branch_id)" :key="rm.id">
+                            <option :value="String(rm.id)" x-text="'Room ' + rm.room_number"></option>
+                        </template>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Bed (Optional)</label>
+                    <select x-model="addForm.bed_id" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100">
+                        <option value="">Select Bed</option>
+                        <template x-for="bd in bedsForRoom(addForm.room_id)" :key="bd.id">
+                            <option :value="String(bd.id)" :disabled="bd.is_occupied" x-text="bd.bed_code + (bd.is_occupied ? ' (Occupied)' : '')"></option>
+                        </template>
+                    </select>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4 pt-2 border-t border-slate-100 dark:border-slate-700">
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Joining Date</label>
+                    <input type="date" x-model="addForm.joining_date" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Monthly Rent (₹)</label>
+                    <input type="number" min="0" x-model="addForm.monthly_rent" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Security Deposit (₹)</label>
+                    <input type="number" min="0" x-model="addForm.security_deposit" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Initial Meter</label>
+                    <input type="number" min="0" step="0.1" x-model="addForm.initial_meter_reading" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100">
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-slate-100 dark:border-slate-700">
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Aadhaar Number</label>
+                    <input type="text" x-model="addForm.aadhaar_number" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">PAN / Election / DL No</label>
+                    <input type="text" x-model="addForm.pan_number" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Parent Name</label>
+                    <input type="text" x-model="addForm.parent_name" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Parent Phone</label>
+                    <input type="text" x-model="addForm.parent_phone" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100">
+                </div>
+            </div>
+
+            <div class="flex items-center justify-end gap-3 pt-4 border-t border-slate-100 dark:border-slate-700">
+                <button type="button" @click="addStudentModalOpen = false" class="px-4 py-2.5 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl transition-colors cursor-pointer">
+                    Cancel
+                </button>
+                <button type="submit" :disabled="addSaving" class="px-6 py-2.5 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 rounded-xl shadow-md shadow-blue-600/30 transition-all flex items-center gap-1.5 cursor-pointer">
+                    <i class="fa-solid fa-user-plus"></i>
+                    <span x-text="addSaving ? 'Adding...' : 'Add Student'"></span>
+                </button>
             </div>
         </form>
     </div>

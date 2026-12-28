@@ -59,6 +59,7 @@ Route::middleware(['auth', 'role:SUPER_ADMIN'])->prefix('super-admin')->name('su
     Route::post('/rooms-master/bulk-delete', [SuperAdminController::class, 'bulkDestroyRooms'])->name('rooms_master.bulk_destroy');
     
     Route::get('/students', [SuperAdminController::class, 'students'])->name('students');
+    Route::post('/students/store', [SuperAdminController::class, 'storeStudent'])->name('students.store');
     Route::post('/students/{id}/update', [SuperAdminController::class, 'updateStudent'])->name('students.update');
     Route::delete('/students/{id}', [SuperAdminController::class, 'destroyStudent'])->name('students.destroy');
     Route::post('/students/{id}/vacate', [SuperAdminController::class, 'vacateStudent'])->name('students.vacate');

@@ -277,16 +277,23 @@
                 }
             }},
             {title: "Actions", field: "id", minWidth: 100, formatter: function(cell){
-                return '<div class="flex gap-1.5">' +
-                       '  <button class="bg-amber-500 hover:bg-amber-600 text-slate-900 text-xs font-semibold px-2.5 py-1.5 rounded-lg shadow-sm flex items-center gap-1 edit-branch-btn"><i class="fa-solid fa-pen-to-square"></i> Edit</button>' +
-                       '</div>';
-            }, cellClick: function(e, cell){
                 var data = cell.getRow().getData();
-                if (e.target.classList.contains('edit-branch-btn') || e.target.closest('.edit-branch-btn')) {
-                    window.dispatchEvent(new CustomEvent('open-edit-branch-modal', { detail: data }));
-                }
+                return '<div class="flex gap-1.5">' +
+                       '  <button type="button" data-id="' + data.id + '" class="bg-amber-500 hover:bg-amber-600 text-slate-900 text-xs font-semibold px-2.5 py-1.5 rounded-lg shadow-sm flex items-center gap-1 edit-branch-btn"><i class="fa-solid fa-pen-to-square"></i> Edit</button>' +
+                       '</div>';
             }},
         ]
+    });
+
+    document.getElementById("branches-table").addEventListener("click", function(e) {
+        var editBtn = e.target.closest('.edit-branch-btn');
+        if (editBtn) {
+            var id = editBtn.getAttribute('data-id');
+            var rowData = table.getData().find(function(r) { return String(r.id) === String(id); });
+            if (rowData) {
+                window.dispatchEvent(new CustomEvent('open-edit-branch-modal', { detail: rowData }));
+            }
+        }
     });
 
     document.getElementById("branch-search").addEventListener("keyup", function(){
