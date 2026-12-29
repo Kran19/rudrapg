@@ -249,6 +249,20 @@
                 <h5 class="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 mb-3 flex items-center gap-1.5">
                     <i class="fa-solid fa-family"></i> 3. Parent / Guardian & Emergency Contact
                 </h5>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 mb-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Stay / Billing Type</label>
+                        <select name="stay_type" x-model="editForm.stay_type" class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none text-slate-900 dark:text-slate-100">
+                            <option value="MONTHLY">Monthly</option>
+                            <option value="FIFTEEN_DAYS">15 Days</option>
+                            <option value="DAILY">Daily</option>
+                        </select>
+                    </div>
+                    <div x-show="editForm.stay_type === 'DAILY'">
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Per-Day Rate (₹)</label>
+                        <input type="number" step="0.01" name="daily_rate" x-model="editForm.daily_rate" class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none text-indigo-600 dark:text-indigo-400 font-mono font-bold">
+                    </div>
+                </div>
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5 mb-3">
                     <div>
                         <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Parent / Guardian Name</label>
@@ -274,6 +288,20 @@
                 <h5 class="text-xs font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400 mb-3 flex items-center gap-1.5">
                     <i class="fa-solid fa-receipt"></i> 4. Rent, Deposit & Utility Baseline
                 </h5>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 mb-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Stay / Billing Type</label>
+                        <select name="stay_type" x-model="editForm.stay_type" class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none text-slate-900 dark:text-slate-100">
+                            <option value="MONTHLY">Monthly</option>
+                            <option value="FIFTEEN_DAYS">15 Days</option>
+                            <option value="DAILY">Daily</option>
+                        </select>
+                    </div>
+                    <div x-show="editForm.stay_type === 'DAILY'">
+                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Per-Day Rate (₹)</label>
+                        <input type="number" step="0.01" name="daily_rate" x-model="editForm.daily_rate" class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none text-indigo-600 dark:text-indigo-400 font-mono font-bold">
+                    </div>
+                </div>
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5 mb-3">
                     <div>
                         <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Monthly Rent (₹)</label>

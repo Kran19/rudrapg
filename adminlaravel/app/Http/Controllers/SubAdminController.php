@@ -2907,6 +2907,8 @@ class SubAdminController extends Controller
             'rent_balance_due' => ['nullable', 'numeric', 'min:0'],
             'deposit_balance_due' => ['nullable', 'numeric', 'min:0'],
             'monthly_rent' => ['nullable', 'numeric', 'min:0'],
+            'stay_type' => ['nullable', 'string', 'in:MONTHLY,FIFTEEN_DAYS,DAILY'],
+            'daily_rate' => ['nullable', 'numeric', 'min:0'],
             'security_deposit' => ['nullable', 'numeric', 'min:0'],
         ]);
 
