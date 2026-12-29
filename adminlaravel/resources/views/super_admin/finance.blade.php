@@ -112,8 +112,8 @@
     </div>
     <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 mb-4">
         <input type="text" id="fin-search" placeholder="Search student, txn, UTR..." class="px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100">
-        <input type="date" id="fin-from" title="From Date" class="px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100">
-        <input type="date" id="fin-to" title="To Date" class="px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100">
+        <input type="text" id="fin-from" placeholder="From Date" class="px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 cursor-pointer">
+        <input type="text" id="fin-to" placeholder="To Date" class="px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 cursor-pointer">
         <select id="fin-mode" class="px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100">
             <option value="">All Modes</option>
             <option value="UPI">UPI</option>
@@ -449,11 +449,16 @@
     });
     document.getElementById("fin-clear").addEventListener("click", function() {
         document.getElementById("fin-search").value = "";
-        document.getElementById("fin-from").value = "";
-        document.getElementById("fin-to").value = "";
+        if (window._finFromPicker) window._finFromPicker.clear(); else document.getElementById("fin-from").value = "";
+        if (window._finToPicker) window._finToPicker.clear(); else document.getElementById("fin-to").value = "";
         document.getElementById("fin-mode").value = "";
         table.clearFilter();
     });
+
+    if (typeof flatpickr !== "undefined") {
+        window._finFromPicker = flatpickr("#fin-from", { dateFormat: "Y-m-d", altInput: true, altFormat: "d M Y", maxDate: "today", disableMobile: true, onChange: applyFinanceFilters });
+        window._finToPicker = flatpickr("#fin-to", { dateFormat: "Y-m-d", altInput: true, altFormat: "d M Y", maxDate: "today", disableMobile: true, onChange: applyFinanceFilters });
+    }
 
     document.getElementById("edit-tx-form").addEventListener("submit", function(e){
         e.preventDefault();
@@ -547,4 +552,6 @@
         });
     }
 </script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/flatpickr.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/flatpickr.min.js"></script>
 @endsection
