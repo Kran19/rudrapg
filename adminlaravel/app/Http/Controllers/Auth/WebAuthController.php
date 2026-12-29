@@ -27,6 +27,14 @@ class WebAuthController extends Controller
 
     public function login(Request $request)
     {
+        if (Auth::check()) {
+            $current = Auth::user();
+            $roleLabel = $current->role === 'SUPER_ADMIN' ? 'Super Admin' : 'Sub-Admin';
+            return back()->withErrors([
+                'email' => "You are already logged in as {$roleLabel} ({$current->email}). Please logout first before signing in with another account.",
+            ])->onlyInput('email');
+        }
+
         $credentials = $request->validate([
             'email' => ['required', 'email'],
             'password' => ['required'],
