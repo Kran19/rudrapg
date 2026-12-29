@@ -257,10 +257,8 @@
                 return "₹" + escHtml(cell.getValue()) + " / unit";
             }},
             {title: "QR Standee", field: "qr_code_hash", minWidth: 120, formatter: function(cell){
-                return '<button class="border border-blue-600 text-blue-600 hover:bg-blue-50 text-xs font-semibold py-1 px-2.5 rounded-lg transition-colors flex items-center gap-1"><i class="fa-solid fa-qrcode"></i> View QR</button>';
-            }, cellClick: function(e, cell){
-                var rowData = cell.getRow().getData();
-                window.dispatchEvent(new CustomEvent('open-qr-modal', { detail: rowData }));
+                var data = cell.getRow().getData();
+                return '<button type="button" data-id="' + data.id + '" class="border border-blue-600 text-blue-600 hover:bg-blue-50 text-xs font-semibold py-1 px-2.5 rounded-lg transition-colors flex items-center gap-1 view-qr-btn"><i class="fa-solid fa-qrcode"></i> View QR</button>';
             }},
             {title: "Status", field: "status", minWidth: 110, hozAlign: "center", formatter: function(cell){
                 var val = cell.getValue();
@@ -270,11 +268,6 @@
                        '  <input type="checkbox" class="sr-only peer status-toggle" data-id="' + id + '" ' + checked + '>' +
                        '  <div class="w-9 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[\'\'] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all dark:border-slate-600 peer-checked:bg-emerald-500"></div>' +
                        '</label>';
-            }, cellClick: function(e, cell){
-                if(e.target.classList.contains('status-toggle') || e.target.closest('.status-toggle')){
-                    var data = cell.getRow().getData();
-                    toggleBranchStatus(data.id, cell);
-                }
             }},
             {title: "Actions", field: "id", minWidth: 100, formatter: function(cell){
                 var data = cell.getRow().getData();
@@ -292,6 +285,24 @@
             var rowData = table.getData().find(function(r) { return String(r.id) === String(id); });
             if (rowData) {
                 window.dispatchEvent(new CustomEvent('open-edit-branch-modal', { detail: rowData }));
+            }
+            return;
+        }
+        var qrBtn = e.target.closest('.view-qr-btn');
+        if (qrBtn) {
+            var id = qrBtn.getAttribute('data-id');
+            var rowData = table.getData().find(function(r) { return String(r.id) === String(id); });
+            if (rowData) {
+                window.dispatchEvent(new CustomEvent('open-qr-modal', { detail: rowData }));
+            }
+            return;
+        }
+        var statusInput = e.target.closest('.status-toggle');
+        if (statusInput) {
+            var id = statusInput.getAttribute('data-id');
+            var row = table.getRows().find(function(r) { return String(r.getData().id) === String(id); });
+            if (row) {
+                toggleBranchStatus(id, row.getCell('status'));
             }
         }
     });
