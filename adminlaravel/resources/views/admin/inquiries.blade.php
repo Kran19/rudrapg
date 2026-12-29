@@ -4,7 +4,7 @@
 @section('page_title', 'Deposit Return & Inquiry Follow-Up')
 
 @section('content')
-<div x-data="{ newInquiryOpen: false, followUpOpen: false, activeInquiryId: '', activeInquiryName: '', activeStatus: 'FOLLOW_UP' }" class="space-y-6">
+<div x-data="{ newInquiryOpen: false, followUpOpen: false, activeInquiryId: '', activeInquiryName: '', activeStatus: 'FOLLOW_UP', inqSearch: '', inqPage: 1, depSearch: '', depPage: 1, perPage: 10 }" class="space-y-6">
     @if(session('success'))
         <div class="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-sm font-semibold">
             <i class="fa-solid fa-circle-check mr-1.5"></i> {{ session('success') }}
@@ -44,8 +44,10 @@
 
     <!-- Inquiry & Daily Follow-Up Table -->
     <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
-        <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-700">
+        <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <h4 class="text-sm font-bold text-slate-900 dark:text-slate-100">Inquiry & Daily Follow-Up</h4>
+            <input type="text" x-model="inqSearch" @input="inqPage = 1" placeholder="Search prospect, phone, branch..."
+                   class="px-3.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 w-full sm:w-64">
         </div>
         <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse">
@@ -60,8 +62,9 @@
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100 dark:divide-slate-700 text-xs">
-                    @forelse($inquiries as $inq)
-                        <tr class="hover:bg-slate-50 dark:hover:bg-slate-700/40">
+                    @forelse($inquiries as $idx => $inq)
+                        <tr class="hover:bg-slate-50 dark:hover:bg-slate-700/40"
+                            x-show="(inqSearch === '' || '{{ strtolower($inq->prospect_name . ' ' . $inq->phone . ' ' . ($inq->branch->name ?? '')) }}'.includes(inqSearch.toLowerCase())) && ({{ $idx }} >= (inqPage - 1) * perPage && {{ $idx }} < inqPage * perPage)">
                             <td class="px-4 py-3">
                                 <div class="font-bold text-slate-900 dark:text-slate-100">{{ $inq->prospect_name }}</div>
                                 <div class="text-slate-500">{{ $inq->phone }} • {{ $inq->source }}</div>
@@ -88,12 +91,21 @@
                 </tbody>
             </table>
         </div>
+        <div class="px-6 py-3 border-t border-slate-100 dark:border-slate-700 flex items-center justify-between text-xs text-slate-500">
+            <span>Page <strong x-text="inqPage"></strong> of <strong>{{ max(1, ceil($inquiries->count() / 10)) }}</strong></span>
+            <div class="flex gap-2">
+                <button type="button" @click="if(inqPage > 1) inqPage--" :disabled="inqPage <= 1" class="px-3 py-1 rounded-lg border disabled:opacity-40 cursor-pointer">Prev</button>
+                <button type="button" @click="if(inqPage < {{ max(1, ceil($inquiries->count() / 10)) }}) inqPage++" :disabled="inqPage >= {{ max(1, ceil($inquiries->count() / 10)) }}" class="px-3 py-1 rounded-lg border disabled:opacity-40 cursor-pointer">Next</button>
+            </div>
+        </div>
     </div>
 
     <!-- Deposit Return Tracker -->
     <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
-        <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-700">
+        <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <h4 class="text-sm font-bold text-slate-900 dark:text-slate-100">Deposit Return Tracker (Exited Residents)</h4>
+            <input type="text" x-model="depSearch" @input="depPage = 1" placeholder="Search resident or branch..."
+                   class="px-3.5 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 w-full sm:w-64">
         </div>
         <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse">
@@ -107,8 +119,9 @@
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100 dark:divide-slate-700 text-xs">
-                    @forelse($deposits as $dep)
-                        <tr class="hover:bg-slate-50 dark:hover:bg-slate-700/40">
+                    @forelse($deposits as $dIdx => $dep)
+                        <tr class="hover:bg-slate-50 dark:hover:bg-slate-700/40"
+                            x-show="(depSearch === '' || '{{ strtolower($dep->full_name . ' ' . ($dep->branch->name ?? '')) }}'.includes(depSearch.toLowerCase())) && ({{ $dIdx }} >= (depPage - 1) * perPage && {{ $dIdx }} < depPage * perPage)">
                             <td class="px-4 py-3 font-bold">{{ $dep->full_name }}</td>
                             <td class="px-4 py-3">{{ $dep->branch->name ?? '-' }}</td>
                             <td class="px-4 py-3 text-right font-bold">₹{{ number_format($dep->deposit_refund_amount ?? 0, 0) }}</td>
