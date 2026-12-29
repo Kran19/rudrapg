@@ -102,12 +102,25 @@
 
 <!-- Tabulator Financial Ledger Table -->
 <div class="bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xs mb-8 overflow-x-auto">
-    <div class="flex items-center justify-between gap-4 mb-4">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
         <h3 class="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
             <i class="fa-solid fa-receipt text-blue-600"></i> Master Transaction Ledger (Tabulator.js)
         </h3>
         <button id="export-finance-csv" class="border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-semibold px-4 py-2.5 rounded-xl transition-all flex items-center gap-2">
             <i class="fa-solid fa-file-csv"></i> Export Ledger CSV
+        </button>
+    </div>
+    <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 mb-4">
+        <input type="text" id="fin-search" placeholder="Search student, txn, UTR..." class="px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100">
+        <input type="date" id="fin-from" title="From Date" class="px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100">
+        <input type="date" id="fin-to" title="To Date" class="px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100">
+        <select id="fin-mode" class="px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100">
+            <option value="">All Modes</option>
+            <option value="UPI">UPI</option>
+            <option value="CASH">CASH</option>
+        </select>
+        <button type="button" id="fin-clear" class="px-3 py-2 text-xs font-bold rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer">
+            Clear Filters
         </button>
     </div>
     <div id="finance-table"></div>
@@ -403,6 +416,43 @@
 
     document.getElementById("export-finance-csv").addEventListener("click", function(){
         safeCsvDownload(table, "financial_ledger.csv");
+    });
+
+    function applyFinanceFilters() {
+        var q = (document.getElementById("fin-search").value || "").toLowerCase().trim();
+        var from = document.getElementById("fin-from").value;
+        var to = document.getElementById("fin-to").value;
+        var mode = (document.getElementById("fin-mode").value || "").toUpperCase();
+
+        table.setFilter(function(data) {
+            if (q) {
+                var hay = ((data.student_name || "") + " " + (data.tx_reference || "") + " " + (data.utr_number || "") + " " + (data.branch_name || "")).toLowerCase();
+                if (!hay.includes(q)) return false;
+            }
+            if (mode && String(data.payment_mode || "").toUpperCase() !== mode) return false;
+            if (from || to) {
+                var rawDate = data.raw_payment_date || data.payment_date || "";
+                var parsed = rawDate ? new Date(rawDate) : null;
+                if (parsed && !isNaN(parsed.getTime())) {
+                    var iso = parsed.toISOString().slice(0, 10);
+                    if (from && iso < from) return false;
+                    if (to && iso > to) return false;
+                }
+            }
+            return true;
+        });
+    }
+
+    ["fin-search", "fin-from", "fin-to", "fin-mode"].forEach(function(id) {
+        var el = document.getElementById(id);
+        if (el) el.addEventListener(id === "fin-search" ? "input" : "change", applyFinanceFilters);
+    });
+    document.getElementById("fin-clear").addEventListener("click", function() {
+        document.getElementById("fin-search").value = "";
+        document.getElementById("fin-from").value = "";
+        document.getElementById("fin-to").value = "";
+        document.getElementById("fin-mode").value = "";
+        table.clearFilter();
     });
 
     document.getElementById("edit-tx-form").addEventListener("submit", function(e){
