@@ -3338,4 +3338,57 @@ class SubAdminController extends Controller
 
         return back()->with('success', 'Terms & Conditions updated successfully for English, Hindi, and Gujarati.');
     }
+
+    public function dailySummary(Request $request)
+    {
+        $date = $request->input('date', now()->toDateString());
+        $branches = Branch::whereIn('id', $this->getAuthorizedBranchIds())->orderBy('name')->get();
+
+        $rows = $branches->map(function ($b) use ($date) {
+            $totalBoys = Student::where('branch_id', $b->id)->where('status', 'ACTIVE')->count();
+            $emptyBeds = Bed::whereHas('room', fn ($q) => $q->where('branch_id', $b->id))
+                ->where('status', 'AVAILABLE')
+                ->count();
+            $cash = Payment::where('branch_id', $b->id)
+                ->whereDate('payment_date', $date)
+                ->whereIn('status', ['VERIFIED', 'APPROVED', 'PAID'])
+                ->where('payment_mode', 'CASH')
+                ->sum('amount');
+            $online = Payment::where('branch_id', $b->id)
+                ->whereDate('payment_date', $date)
+                ->whereIn('status', ['VERIFIED', 'APPROVED', 'PAID'])
+                ->where('payment_mode', '!=', 'CASH')
+                ->sum('amount');
+            $depositReturn = Student::where('branch_id', $b->id)
+                ->where('deposit_refund_status', 'REFUNDED')
+                ->whereDate('updated_at', $date)
+                ->sum('security_deposit');
+
+            return [
+                'id' => $b->id,
+                'name' => $b->name,
+                'code' => $b->code,
+                'total_boys' => $totalBoys,
+                'cash' => (float) $cash,
+                'online' => (float) $online,
+                'deposit_return' => (float) $depositReturn,
+                'empty_beds' => $emptyBeds,
+            ];
+        });
+
+        $totals = [
+            'total_boys' => $rows->sum('total_boys'),
+            'cash' => $rows->sum('cash'),
+            'online' => $rows->sum('online'),
+            'deposit_return' => $rows->sum('deposit_return'),
+            'empty_beds' => $rows->sum('empty_beds'),
+        ];
+
+        return view('admin.daily_summary', [
+            'date' => $date,
+            'rows' => $rows,
+            'totals' => $totals,
+            'routeName' => 'sub_admin.daily_summary',
+        ]);
+    }
 }
