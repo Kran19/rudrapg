@@ -2369,7 +2369,7 @@ class SuperAdminController extends Controller
         $branches = Branch::orderBy('name')->get();
 
         $rows = $branches->map(function ($b) use ($date) {
-            $totalBoys = Student::where('branch_id', $b->id)->where('status', 'ACTIVE')->count();
+            $totalBoys = Student::where('branch_id', $b->id)->whereNotIn('status', ['EXITED', 'VACATED', 'REJECTED'])->count();
             $emptyBeds = Bed::whereHas('room', fn ($q) => $q->where('branch_id', $b->id))
                 ->where('status', 'AVAILABLE')
                 ->count();
