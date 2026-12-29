@@ -2881,6 +2881,112 @@ class SubAdminController extends Controller
         return back()->with('success', "Password for {$user->name} ({$user->phone}) has been updated to: {$validated['new_password']}");
     }
 
+    public function storeStudent(Request $request)
+    {
+        $branchIds = $this->getAuthorizedBranchIds();
+        $validated = $request->validate([
+            'full_name' => ['required', 'string', 'max:255'],
+            'phone' => ['required', 'string', 'max:20', 'unique:users,phone', 'unique:students,phone'],
+            'email' => ['nullable', 'email', 'max:255', 'unique:users,email'],
+            'password' => ['nullable', 'string', 'min:6', 'max:100'],
+            'branch_id' => ['required', 'exists:branches,id'],
+            'room_id' => ['nullable', 'exists:rooms,id'],
+            'bed_id' => ['nullable', 'exists:beds,id'],
+            'joining_date' => ['nullable', 'date'],
+            'aadhaar_number' => ['nullable', 'string', 'max:30'],
+            'pan_number' => ['nullable', 'string', 'max:40'],
+            'parent_name' => ['nullable', 'string', 'max:255'],
+            'parent_phone' => ['nullable', 'string', 'max:20'],
+            'emergency_contact' => ['nullable', 'string', 'max:30'],
+            'current_address' => ['nullable', 'string'],
+            'initial_meter_reading' => ['nullable', 'numeric', 'min:0'],
+            'monthly_rent' => ['nullable', 'numeric', 'min:0'],
+            'stay_type' => ['nullable', 'string', 'in:MONTHLY,FIFTEEN_DAYS,DAILY'],
+            'daily_rate' => ['nullable', 'numeric', 'min:0'],
+            'security_deposit' => ['nullable', 'numeric', 'min:0'],
+        ]);
+
+        if (!in_array((int) $validated['branch_id'], $branchIds)) {
+            return response()->json(['status' => 'error', 'message' => 'Unauthorized branch selection.'], 403);
+        }
+
+        $newBed = null;
+        if ($request->filled('bed_id')) {
+            $newBed = Bed::with('room')->findOrFail((int) $request->input('bed_id'));
+            if (!$newBed->room || (int) $newBed->room->branch_id !== (int) $validated['branch_id']) {
+                return response()->json(['status' => 'error', 'message' => 'Selected bed does not belong to the selected PG branch.'], 422);
+            }
+            $occupiedByOther = Student::where('bed_id', $newBed->id)
+                ->whereNotIn('status', ['EXITED', 'VACATED', 'REJECTED'])
+                ->exists();
+            if ($occupiedByOther || strtoupper((string) $newBed->status) === 'MAINTENANCE') {
+                return response()->json(['status' => 'error', 'message' => "Bed {$newBed->bed_code} is already occupied or under maintenance."], 422);
+            }
+        }
+
+        $student = DB::transaction(function () use ($validated, $newBed) {
+            $user = \App\Models\User::create([
+                'name' => $validated['full_name'],
+                'phone' => $validated['phone'],
+                'email' => $validated['email'] ?? null,
+                'password' => \Illuminate\Support\Facades\Hash::make($validated['password'] ?? 'Rudra@123'),
+                'role' => 'STUDENT',
+            ]);
+
+            do {
+                $regCode = 'REG-' . date('Y') . '-' . random_int(1000, 9999);
+            } while (Student::where('reg_code', $regCode)->exists());
+
+            $stayType = $validated['stay_type'] ?? 'MONTHLY';
+            $dailyRate = (float) ($validated['daily_rate'] ?? 0);
+            $monthlyRent = (float) ($validated['monthly_rent'] ?? ($newBed?->room?->rent_amount ?? 0));
+            $securityDeposit = (float) ($validated['security_deposit'] ?? ($newBed?->room?->deposit_amount ?? 0));
+            $joiningDate = $validated['joining_date'] ?? now()->toDateString();
+            $rentBalanceDue = $stayType === 'DAILY'
+                ? max(1, \Carbon\Carbon::parse($joiningDate)->diffInDays(now()) + 1) * $dailyRate
+                : $monthlyRent;
+
+            $student = Student::create([
+                'user_id' => $user->id,
+                'branch_id' => (int) $validated['branch_id'],
+                'room_id' => $newBed?->room_id,
+                'bed_id' => $newBed?->id,
+                'reg_code' => $regCode,
+                'full_name' => $validated['full_name'],
+                'phone' => $validated['phone'],
+                'email' => $validated['email'] ?? null,
+                'joining_date' => $joiningDate,
+                'aadhaar_number' => (string) ($validated['aadhaar_number'] ?? ''),
+                'pan_number' => $validated['pan_number'] ?? null,
+                'parent_name' => $validated['parent_name'] ?? null,
+                'parent_phone' => $validated['parent_phone'] ?? null,
+                'emergency_contact' => $validated['emergency_contact'] ?? null,
+                'current_address' => $validated['current_address'] ?? null,
+                'initial_meter_reading' => (float) ($validated['initial_meter_reading'] ?? 0),
+                'monthly_rent' => $monthlyRent,
+                'stay_type' => $stayType,
+                'daily_rate' => $dailyRate,
+                'security_deposit' => $securityDeposit,
+                'rent_balance_due' => $rentBalanceDue,
+                'deposit_balance_due' => $securityDeposit,
+                'kyc_status' => 'APPROVED',
+                'rent_status' => 'PENDING',
+                'status' => 'ACTIVE',
+            ]);
+
+            if ($newBed) {
+                $newBed->update(['status' => 'OCCUPIED']);
+            }
+
+            return $student;
+        });
+
+        return response()->json([
+            'status' => 'success',
+            'message' => "Student {$student->full_name} ({$student->reg_code}) added successfully.",
+        ]);
+    }
+
     public function updateStudent(Request $request, $id)
     {
         $student = Student::findOrFail($id);

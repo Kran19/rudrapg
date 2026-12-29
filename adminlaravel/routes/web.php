@@ -135,6 +135,7 @@ Route::middleware(['auth', 'role:SUPER_ADMIN,SUB_ADMIN'])->prefix('sub-admin')->
     Route::get('/meter-photos/{id}/view', [SubAdminController::class, 'viewMeterPhoto'])->name('meter_photos.view');
     Route::get('/password-requests', [SubAdminController::class, 'passwordRequests'])->name('password_requests');
     Route::post('/password-requests/{id}/reset', [SubAdminController::class, 'resetPasswordRequest'])->name('password_requests.reset');
+    Route::post('/students/store', [SubAdminController::class, 'storeStudent'])->name('students.store');
     Route::post('/students/{id}/update', [SubAdminController::class, 'updateStudent'])->name('students.update');
     Route::post('/students/{id}/vacate', [SubAdminController::class, 'vacateStudent'])->name('students.vacate');
     Route::get('/left-residents', [SubAdminController::class, 'leftResidents'])->name('left_residents');
