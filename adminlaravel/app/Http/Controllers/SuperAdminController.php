@@ -2386,7 +2386,7 @@ class SuperAdminController extends Controller
             $depositReturn = Student::where('branch_id', $b->id)
                 ->where('deposit_refund_status', 'REFUNDED')
                 ->whereDate('updated_at', $date)
-                ->sum('security_deposit');
+                ->sum('deposit_refund_amount');
 
             return [
                 'id' => $b->id,
