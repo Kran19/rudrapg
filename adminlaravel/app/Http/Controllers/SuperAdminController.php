@@ -1061,6 +1061,8 @@ class SuperAdminController extends Controller
             'current_address' => ['nullable', 'string'],
             'initial_meter_reading' => ['nullable', 'numeric', 'min:0'],
             'monthly_rent' => ['nullable', 'numeric', 'min:0'],
+            'stay_type' => ['nullable', 'string', 'in:MONTHLY,FIFTEEN_DAYS,DAILY'],
+            'daily_rate' => ['nullable', 'numeric', 'min:0'],
             'security_deposit' => ['nullable', 'numeric', 'min:0'],
             'kyc_status' => ['nullable', 'string', 'in:PENDING,APPROVED,VERIFIED,REJECTED'],
             'rent_status' => ['nullable', 'string', 'in:PENDING,DUE,PAID,PARTIALLY_PAID,UNDER_VERIFICATION,OVERDUE,NOT_APPLICABLE,REJECTED'],
@@ -1099,8 +1101,14 @@ class SuperAdminController extends Controller
                 $regCode = 'REG-' . date('Y') . '-' . random_int(1000, 9999);
             } while (Student::where('reg_code', $regCode)->exists());
 
+            $stayType = $validated['stay_type'] ?? 'MONTHLY';
+            $dailyRate = (float) ($validated['daily_rate'] ?? 0);
             $monthlyRent = (float) ($validated['monthly_rent'] ?? ($newBed?->room?->rent_amount ?? 0));
             $securityDeposit = (float) ($validated['security_deposit'] ?? ($newBed?->room?->deposit_amount ?? 0));
+            $joiningDate = $validated['joining_date'] ?? now()->toDateString();
+            $rentBalanceDue = $stayType === 'DAILY'
+                ? max(1, \Carbon\Carbon::parse($joiningDate)->diffInDays(now()) + 1) * $dailyRate
+                : $monthlyRent;
 
             $student = Student::create([
                 'user_id' => $user->id,
@@ -1111,7 +1119,7 @@ class SuperAdminController extends Controller
                 'full_name' => $validated['full_name'],
                 'phone' => $validated['phone'],
                 'email' => $validated['email'] ?? null,
-                'joining_date' => $validated['joining_date'] ?? now()->toDateString(),
+                'joining_date' => $joiningDate,
                 'aadhaar_number' => (string) ($validated['aadhaar_number'] ?? ''),
                 'pan_number' => $validated['pan_number'] ?? null,
                 'parent_name' => $validated['parent_name'] ?? null,
@@ -1120,8 +1128,10 @@ class SuperAdminController extends Controller
                 'current_address' => $validated['current_address'] ?? null,
                 'initial_meter_reading' => (float) ($validated['initial_meter_reading'] ?? 0),
                 'monthly_rent' => $monthlyRent,
+                'stay_type' => $stayType,
+                'daily_rate' => $dailyRate,
                 'security_deposit' => $securityDeposit,
-                'rent_balance_due' => $monthlyRent,
+                'rent_balance_due' => $rentBalanceDue,
                 'deposit_balance_due' => $securityDeposit,
                 'kyc_status' => $validated['kyc_status'] ?? 'APPROVED',
                 'rent_status' => $validated['rent_status'] ?? 'PENDING',
@@ -1165,6 +1175,8 @@ class SuperAdminController extends Controller
             'rent_balance_due' => ['nullable', 'numeric', 'min:0'],
             'deposit_balance_due' => ['nullable', 'numeric', 'min:0'],
             'monthly_rent' => ['nullable', 'numeric', 'min:0'],
+            'stay_type' => ['nullable', 'string', 'in:MONTHLY,FIFTEEN_DAYS,DAILY'],
+            'daily_rate' => ['nullable', 'numeric', 'min:0'],
             'security_deposit' => ['nullable', 'numeric', 'min:0'],
         ]);
 
@@ -2414,5 +2426,143 @@ class SuperAdminController extends Controller
             'totals' => $totals,
             'routeName' => 'super_admin.daily_summary',
         ]);
+    }
+
+    public function inquiries()
+    {
+        $branches = Branch::orderBy('name')->get();
+        $inquiries = \App\Models\Inquiry::with(['branch', 'followUps'])->latest('inquiry_at')->get();
+        $deposits = Student::with('branch')
+            ->whereIn('status', ['EXITED', 'VACATED'])
+            ->latest('updated_at')
+            ->take(50)
+            ->get();
+
+        return view('admin.inquiries', [
+            'branches' => $branches,
+            'inquiries' => $inquiries,
+            'deposits' => $deposits,
+            'storeRoute' => route('super_admin.inquiries.store'),
+            'followUpRoutePrefix' => url('/super-admin/inquiries'),
+        ]);
+    }
+
+    public function storeInquiry(Request $request)
+    {
+        $validated = $request->validate([
+            'branch_id' => ['required', 'exists:branches,id'],
+            'prospect_name' => ['required', 'string', 'max:255'],
+            'phone' => ['required', 'string', 'max:20'],
+            'source' => ['required', 'string', 'in:WALK_IN,CALL,WHATSAPP'],
+            'inquiry_at' => ['required', 'date'],
+            'next_follow_up_at' => ['nullable', 'date'],
+            'status' => ['required', 'string', 'in:HOT,FOLLOW_UP,CONVERTED,CLOSED'],
+            'notes' => ['nullable', 'string'],
+        ]);
+
+        \App\Models\Inquiry::create([
+            ...$validated,
+            'created_by' => Auth::id(),
+        ]);
+
+        return back()->with('success', 'Inquiry recorded successfully.');
+    }
+
+    public function storeInquiryFollowUp(Request $request, $id)
+    {
+        $inquiry = \App\Models\Inquiry::findOrFail($id);
+        $validated = $request->validate([
+            'status' => ['required', 'string', 'in:HOT,FOLLOW_UP,CONVERTED,CLOSED'],
+            'next_follow_up_at' => ['nullable', 'date'],
+            'remarks' => ['required', 'string'],
+        ]);
+
+        \App\Models\InquiryFollowUp::create([
+            'inquiry_id' => $inquiry->id,
+            'followed_up_at' => now(),
+            'next_follow_up_at' => $validated['next_follow_up_at'] ?? null,
+            'status' => $validated['status'],
+            'remarks' => $validated['remarks'],
+            'created_by' => Auth::id(),
+        ]);
+
+        $inquiry->update([
+            'status' => $validated['status'],
+            'next_follow_up_at' => $validated['next_follow_up_at'] ?? $inquiry->next_follow_up_at,
+        ]);
+
+        return back()->with('success', 'Follow-up logged successfully.');
+    }
+
+    public function acBills()
+    {
+        $branches = Branch::orderBy('name')->get();
+        $rooms = Room::with('branch')->orderBy('room_number')->get();
+        $readings = \App\Models\AcMeterReading::with(['branch', 'room'])->latest()->get();
+
+        return view('admin.ac_bills', [
+            'branches' => $branches,
+            'rooms' => $rooms,
+            'readings' => $readings,
+            'storeRoute' => route('super_admin.ac_bills.store'),
+            'payRoutePrefix' => url('/super-admin/ac-bills'),
+        ]);
+    }
+
+    public function storeAcBill(Request $request)
+    {
+        $validated = $request->validate([
+            'branch_id' => ['required', 'exists:branches,id'],
+            'room_id' => ['required', 'exists:rooms,id'],
+            'billing_month' => ['required', 'string', 'max:20'],
+            'prev_reading' => ['required', 'numeric', 'min:0'],
+            'curr_reading' => ['required', 'numeric', 'gte:prev_reading'],
+            'rate_per_unit' => ['required', 'numeric', 'min:0'],
+        ]);
+
+        $units = (float) $validated['curr_reading'] - (float) $validated['prev_reading'];
+        $totalAmount = round($units * (float) $validated['rate_per_unit'], 2);
+        $residentCount = max(1, Student::where('room_id', $validated['room_id'])
+            ->whereNotIn('status', ['EXITED', 'VACATED', 'REJECTED'])
+            ->count());
+        $perPerson = round($totalAmount / $residentCount, 2);
+
+        \App\Models\AcMeterReading::create([
+            'branch_id' => $validated['branch_id'],
+            'room_id' => $validated['room_id'],
+            'billing_month' => $validated['billing_month'],
+            'prev_reading' => $validated['prev_reading'],
+            'curr_reading' => $validated['curr_reading'],
+            'units' => $units,
+            'rate_per_unit' => $validated['rate_per_unit'],
+            'total_amount' => $totalAmount,
+            'resident_count' => $residentCount,
+            'per_person_amount' => $perPerson,
+            'paid_amount' => 0,
+            'pending_amount' => $totalAmount,
+            'status' => $totalAmount > 0 ? 'PENDING' : 'PAID',
+            'recorded_by' => Auth::id(),
+        ]);
+
+        return back()->with('success', 'AC meter reading recorded and split across residents.');
+    }
+
+    public function payAcBill(Request $request, $id)
+    {
+        $reading = \App\Models\AcMeterReading::findOrFail($id);
+        $validated = $request->validate([
+            'amount' => ['required', 'numeric', 'min:1'],
+        ]);
+
+        $newPaid = min($reading->total_amount, $reading->paid_amount + (float) $validated['amount']);
+        $pending = max(0, $reading->total_amount - $newPaid);
+
+        $reading->update([
+            'paid_amount' => $newPaid,
+            'pending_amount' => $pending,
+            'status' => $pending <= 0 ? 'PAID' : 'PARTIAL',
+        ]);
+
+        return back()->with('success', 'AC bill payment recorded.');
     }
 }

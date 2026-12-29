@@ -84,6 +84,12 @@ Route::middleware(['auth', 'role:SUPER_ADMIN'])->prefix('super-admin')->name('su
     Route::get('/terms-conditions', [SuperAdminController::class, 'termsConditions'])->name('terms_conditions');
     Route::post('/terms-conditions/update', [SuperAdminController::class, 'updateTermsConditions'])->name('terms_conditions.update');
     Route::get('/daily-summary', [SuperAdminController::class, 'dailySummary'])->name('daily_summary');
+    Route::get('/inquiries', [SuperAdminController::class, 'inquiries'])->name('inquiries');
+    Route::post('/inquiries/store', [SuperAdminController::class, 'storeInquiry'])->name('inquiries.store');
+    Route::post('/inquiries/{id}/follow-up', [SuperAdminController::class, 'storeInquiryFollowUp'])->name('inquiries.follow_up');
+    Route::get('/ac-bills', [SuperAdminController::class, 'acBills'])->name('ac_bills');
+    Route::post('/ac-bills/store', [SuperAdminController::class, 'storeAcBill'])->name('ac_bills.store');
+    Route::post('/ac-bills/{id}/pay', [SuperAdminController::class, 'payAcBill'])->name('ac_bills.pay');
     Route::post('/change-password', [WebAuthController::class, 'changePassword'])->middleware('throttle:10,1')->name('change_password');
 });
 
@@ -139,5 +145,11 @@ Route::middleware(['auth', 'role:SUPER_ADMIN,SUB_ADMIN'])->prefix('sub-admin')->
     Route::get('/terms-conditions', [SubAdminController::class, 'termsConditions'])->name('terms_conditions');
     Route::post('/terms-conditions/update', [SubAdminController::class, 'updateTermsConditions'])->name('terms_conditions.update');
     Route::get('/daily-summary', [SubAdminController::class, 'dailySummary'])->name('daily_summary');
+    Route::get('/inquiries', [SubAdminController::class, 'inquiries'])->name('inquiries');
+    Route::post('/inquiries/store', [SubAdminController::class, 'storeInquiry'])->name('inquiries.store');
+    Route::post('/inquiries/{id}/follow-up', [SubAdminController::class, 'storeInquiryFollowUp'])->name('inquiries.follow_up');
+    Route::get('/ac-bills', [SubAdminController::class, 'acBills'])->name('ac_bills');
+    Route::post('/ac-bills/store', [SubAdminController::class, 'storeAcBill'])->name('ac_bills.store');
+    Route::post('/ac-bills/{id}/pay', [SubAdminController::class, 'payAcBill'])->name('ac_bills.pay');
     Route::post('/change-password', [WebAuthController::class, 'changePassword'])->middleware('throttle:10,1')->name('change_password');
 });

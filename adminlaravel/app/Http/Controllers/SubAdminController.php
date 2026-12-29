@@ -3391,4 +3391,163 @@ class SubAdminController extends Controller
             'routeName' => 'sub_admin.daily_summary',
         ]);
     }
+
+    public function inquiries()
+    {
+        $branchIds = $this->getAuthorizedBranchIds();
+        $branches = Branch::whereIn('id', $branchIds)->orderBy('name')->get();
+        $inquiries = \App\Models\Inquiry::with(['branch', 'followUps'])
+            ->whereIn('branch_id', $branchIds)
+            ->latest('inquiry_at')
+            ->get();
+        $deposits = Student::with('branch')
+            ->whereIn('branch_id', $branchIds)
+            ->whereIn('status', ['EXITED', 'VACATED'])
+            ->latest('updated_at')
+            ->take(50)
+            ->get();
+
+        return view('admin.inquiries', [
+            'branches' => $branches,
+            'inquiries' => $inquiries,
+            'deposits' => $deposits,
+            'storeRoute' => route('sub_admin.inquiries.store'),
+            'followUpRoutePrefix' => url('/sub-admin/inquiries'),
+        ]);
+    }
+
+    public function storeInquiry(Request $request)
+    {
+        $branchIds = $this->getAuthorizedBranchIds();
+        $validated = $request->validate([
+            'branch_id' => ['required', 'exists:branches,id'],
+            'prospect_name' => ['required', 'string', 'max:255'],
+            'phone' => ['required', 'string', 'max:20'],
+            'source' => ['required', 'string', 'in:WALK_IN,CALL,WHATSAPP'],
+            'inquiry_at' => ['required', 'date'],
+            'next_follow_up_at' => ['nullable', 'date'],
+            'status' => ['required', 'string', 'in:HOT,FOLLOW_UP,CONVERTED,CLOSED'],
+            'notes' => ['nullable', 'string'],
+        ]);
+
+        if (!in_array((int) $validated['branch_id'], $branchIds)) {
+            abort(403, 'Unauthorized branch.');
+        }
+
+        \App\Models\Inquiry::create([
+            ...$validated,
+            'created_by' => Auth::id(),
+        ]);
+
+        return back()->with('success', 'Inquiry recorded successfully.');
+    }
+
+    public function storeInquiryFollowUp(Request $request, $id)
+    {
+        $branchIds = $this->getAuthorizedBranchIds();
+        $inquiry = \App\Models\Inquiry::whereIn('branch_id', $branchIds)->findOrFail($id);
+        $validated = $request->validate([
+            'status' => ['required', 'string', 'in:HOT,FOLLOW_UP,CONVERTED,CLOSED'],
+            'next_follow_up_at' => ['nullable', 'date'],
+            'remarks' => ['required', 'string'],
+        ]);
+
+        \App\Models\InquiryFollowUp::create([
+            'inquiry_id' => $inquiry->id,
+            'followed_up_at' => now(),
+            'next_follow_up_at' => $validated['next_follow_up_at'] ?? null,
+            'status' => $validated['status'],
+            'remarks' => $validated['remarks'],
+            'created_by' => Auth::id(),
+        ]);
+
+        $inquiry->update([
+            'status' => $validated['status'],
+            'next_follow_up_at' => $validated['next_follow_up_at'] ?? $inquiry->next_follow_up_at,
+        ]);
+
+        return back()->with('success', 'Follow-up logged successfully.');
+    }
+
+    public function acBills()
+    {
+        $branchIds = $this->getAuthorizedBranchIds();
+        $branches = Branch::whereIn('id', $branchIds)->orderBy('name')->get();
+        $rooms = Room::with('branch')->whereIn('branch_id', $branchIds)->orderBy('room_number')->get();
+        $readings = \App\Models\AcMeterReading::with(['branch', 'room'])
+            ->whereIn('branch_id', $branchIds)
+            ->latest()
+            ->get();
+
+        return view('admin.ac_bills', [
+            'branches' => $branches,
+            'rooms' => $rooms,
+            'readings' => $readings,
+            'storeRoute' => route('sub_admin.ac_bills.store'),
+            'payRoutePrefix' => url('/sub-admin/ac-bills'),
+        ]);
+    }
+
+    public function storeAcBill(Request $request)
+    {
+        $branchIds = $this->getAuthorizedBranchIds();
+        $validated = $request->validate([
+            'branch_id' => ['required', 'exists:branches,id'],
+            'room_id' => ['required', 'exists:rooms,id'],
+            'billing_month' => ['required', 'string', 'max:20'],
+            'prev_reading' => ['required', 'numeric', 'min:0'],
+            'curr_reading' => ['required', 'numeric', 'gte:prev_reading'],
+            'rate_per_unit' => ['required', 'numeric', 'min:0'],
+        ]);
+
+        if (!in_array((int) $validated['branch_id'], $branchIds)) {
+            abort(403, 'Unauthorized branch.');
+        }
+
+        $units = (float) $validated['curr_reading'] - (float) $validated['prev_reading'];
+        $totalAmount = round($units * (float) $validated['rate_per_unit'], 2);
+        $residentCount = max(1, Student::where('room_id', $validated['room_id'])
+            ->whereNotIn('status', ['EXITED', 'VACATED', 'REJECTED'])
+            ->count());
+        $perPerson = round($totalAmount / $residentCount, 2);
+
+        \App\Models\AcMeterReading::create([
+            'branch_id' => $validated['branch_id'],
+            'room_id' => $validated['room_id'],
+            'billing_month' => $validated['billing_month'],
+            'prev_reading' => $validated['prev_reading'],
+            'curr_reading' => $validated['curr_reading'],
+            'units' => $units,
+            'rate_per_unit' => $validated['rate_per_unit'],
+            'total_amount' => $totalAmount,
+            'resident_count' => $residentCount,
+            'per_person_amount' => $perPerson,
+            'paid_amount' => 0,
+            'pending_amount' => $totalAmount,
+            'status' => $totalAmount > 0 ? 'PENDING' : 'PAID',
+            'recorded_by' => Auth::id(),
+        ]);
+
+        return back()->with('success', 'AC meter reading recorded and split across residents.');
+    }
+
+    public function payAcBill(Request $request, $id)
+    {
+        $branchIds = $this->getAuthorizedBranchIds();
+        $reading = \App\Models\AcMeterReading::whereIn('branch_id', $branchIds)->findOrFail($id);
+        $validated = $request->validate([
+            'amount' => ['required', 'numeric', 'min:1'],
+        ]);
+
+        $newPaid = min($reading->total_amount, $reading->paid_amount + (float) $validated['amount']);
+        $pending = max(0, $reading->total_amount - $newPaid);
+
+        $reading->update([
+            'paid_amount' => $newPaid,
+            'pending_amount' => $pending,
+            'status' => $pending <= 0 ? 'PAID' : 'PARTIAL',
+        ]);
+
+        return back()->with('success', 'AC bill payment recorded.');
+    }
 }
