@@ -431,7 +431,7 @@
             }
             if (mode && String(data.payment_mode || "").toUpperCase() !== mode) return false;
             if (from || to) {
-                var rawDate = data.raw_payment_date || data.payment_date || "";
+                var rawDate = data.raw_date || data.raw_payment_date || data.payment_date || data.date || "";
                 var parsed = rawDate ? new Date(rawDate) : null;
                 if (parsed && !isNaN(parsed.getTime())) {
                     var iso = parsed.toISOString().slice(0, 10);
