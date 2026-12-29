@@ -455,11 +455,6 @@
         table.clearFilter();
     });
 
-    if (typeof flatpickr !== "undefined") {
-        window._finFromPicker = flatpickr("#fin-from", { dateFormat: "Y-m-d", altInput: true, altFormat: "d M Y", maxDate: "today", disableMobile: true, onChange: applyFinanceFilters });
-        window._finToPicker = flatpickr("#fin-to", { dateFormat: "Y-m-d", altInput: true, altFormat: "d M Y", maxDate: "today", disableMobile: true, onChange: applyFinanceFilters });
-    }
-
     document.getElementById("edit-tx-form").addEventListener("submit", function(e){
         e.preventDefault();
         var formData = new FormData(this);
@@ -554,4 +549,11 @@
 </script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/flatpickr.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/flatpickr.min.js"></script>
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    if (typeof flatpickr === "undefined") return;
+    window._finFromPicker = flatpickr("#fin-from", { dateFormat: "Y-m-d", altInput: true, altFormat: "d M Y", maxDate: "today", disableMobile: true, onChange: function() { if (typeof applyFinanceFilters === "function") applyFinanceFilters(); } });
+    window._finToPicker = flatpickr("#fin-to", { dateFormat: "Y-m-d", altInput: true, altFormat: "d M Y", maxDate: "today", disableMobile: true, onChange: function() { if (typeof applyFinanceFilters === "function") applyFinanceFilters(); } });
+});
+</script>
 @endsection
