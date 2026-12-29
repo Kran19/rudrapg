@@ -10,10 +10,10 @@ return new class extends Migration
     {
         Schema::table('students', function (Blueprint $table) {
             if (!Schema::hasColumn('students', 'stay_type')) {
-                $table->string('stay_type', 20)->default('MONTHLY')->after('monthly_rent');
+                $table->string('stay_type', 20)->default('MONTHLY');
             }
             if (!Schema::hasColumn('students', 'daily_rate')) {
-                $table->decimal('daily_rate', 10, 2)->default(0)->after('stay_type');
+                $table->decimal('daily_rate', 10, 2)->default(0);
             }
         });
     }
