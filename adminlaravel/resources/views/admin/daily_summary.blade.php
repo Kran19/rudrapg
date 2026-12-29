@@ -22,8 +22,9 @@
                class="px-3 py-2 text-xs font-bold rounded-xl border {{ $date === now()->subDay()->toDateString() ? 'bg-blue-600 text-white border-blue-600' : 'border-slate-200 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700' }}">
                 Yesterday
             </a>
-            <input type="date" name="date" value="{{ $date }}" onchange="this.form.submit()"
-                   class="px-3 py-2 text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100">
+            <input type="text" id="daily-summary-calendar" name="date" value="{{ $date }}"
+                   placeholder="Select Date"
+                   class="px-3.5 py-2 text-xs font-bold rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 w-36 cursor-pointer focus:ring-2 focus:ring-blue-500 focus:outline-none">
         </form>
     </div>
 
@@ -122,4 +123,27 @@
         </div>
     </div>
 </div>
+
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const input = document.getElementById('daily-summary-calendar');
+    if (!input || typeof flatpickr === 'undefined') return;
+    flatpickr(input, {
+        dateFormat: 'Y-m-d',
+        altInput: true,
+        altFormat: 'd M Y',
+        defaultDate: '{{ $date }}',
+        maxDate: 'today',
+        disableMobile: true,
+        onChange: function (selectedDates, dateStr) {
+            if (dateStr) {
+                input.value = dateStr;
+                input.form.submit();
+            }
+        }
+    });
+});
+</script>
 @endsection
