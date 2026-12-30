@@ -2963,9 +2963,9 @@ class SubAdminController extends Controller
                 'daily_rate' => $dailyRate,
                 'rent_balance_due' => $rentBalanceDue,
                 'deposit_balance_due' => $securityDeposit,
-                'kyc_status' => 'APPROVED',
+                'kyc_status' => $newBed ? 'APPROVED' : 'PENDING',
                 'rent_status' => 'PENDING',
-                'status' => 'ACTIVE',
+                'status' => $newBed ? 'ACTIVE' : 'PENDING',
             ]);
 
             if ($newBed) {
