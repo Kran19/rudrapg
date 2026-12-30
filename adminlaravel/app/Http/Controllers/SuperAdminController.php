@@ -1111,6 +1111,7 @@ class SuperAdminController extends Controller
                 'branch_id' => (int) $validated['branch_id'],
                 'room_id' => $newBed?->room_id,
                 'bed_id' => $newBed?->id,
+                'app_reference' => 'REG-' . date('Y') . '-' . random_int(1000, 9999),
                 'full_name' => $validated['full_name'],
                 'phone' => $validated['phone'],
                 'email' => !empty($validated['email']) ? $validated['email'] : ($validated['phone'] . '@student.rudrapg.in'),
