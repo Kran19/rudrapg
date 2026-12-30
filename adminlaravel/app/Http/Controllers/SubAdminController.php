@@ -2881,6 +2881,25 @@ class SubAdminController extends Controller
         return back()->with('success', "Password for {$user->name} ({$user->phone}) has been updated to: {$validated['new_password']}");
     }
 
+    public function students()
+    {
+        $branchIds = $this->getAuthorizedBranchIds();
+        $branches = Branch::whereIn('id', $branchIds)->orderBy('name')->get();
+        $students = Student::with(['branch', 'room', 'bed'])
+            ->whereIn('branch_id', $branchIds)
+            ->whereNotIn('status', ['EXITED', 'VACATED', 'REJECTED'])
+            ->latest()
+            ->get();
+
+        $rooms = Room::with('beds')->whereIn('branch_id', $branchIds)->orderBy('room_number')->get();
+
+        return view('sub_admin.students', [
+            'students' => $students,
+            'branches' => $branches,
+            'rooms' => $rooms,
+        ]);
+    }
+
     public function storeStudent(Request $request)
     {
         $branchIds = $this->getAuthorizedBranchIds();
