@@ -364,7 +364,7 @@
                 }
                 return '<span class="bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-400 text-xs font-bold px-2.5 py-1 rounded-full">PENDING</span>';
             }},
-            {title: "Action", field: "id", minWidth: 200, hozAlign: "center", formatter: function(cell){
+            {title: "Action", field: "id", minWidth: 290, hozAlign: "center", formatter: function(cell){
                 var row = cell.getRow().getData();
                 var raw = (row.raw_status || '').toUpperCase();
                 var studentId = row.student_id;
