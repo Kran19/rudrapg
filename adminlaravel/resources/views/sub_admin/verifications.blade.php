@@ -101,7 +101,7 @@
                         <select x-model="addForm.bed_id" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900">
                             <option value="">Select Bed</option>
                             <template x-for="bd in availableBeds" :key="bd.id">
-                                <option :value="String(bd.id)" x-text="`Room ${bd.room_number} (${bd.bed_code}) - ₹${bd.rent}/mo`"></option>
+                                <option :value="String(bd.id)" x-text="bd.label || ('Bed #' + bd.id)"></option>
                             </template>
                         </select>
                     </div>

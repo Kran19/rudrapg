@@ -1092,7 +1092,7 @@ class SuperAdminController extends Controller
             $user = \App\Models\User::create([
                 'name' => $validated['full_name'],
                 'phone' => $validated['phone'],
-                'email' => $validated['email'] ?? null,
+                'email' => !empty($validated['email']) ? $validated['email'] : ($validated['phone'] . '@student.rudrapg.in'),
                 'password' => \Illuminate\Support\Facades\Hash::make($validated['password'] ?? 'Rudra@123'),
                 'role' => 'STUDENT',
             ]);
