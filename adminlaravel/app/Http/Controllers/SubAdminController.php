@@ -2970,6 +2970,12 @@ class SubAdminController extends Controller
 
             if ($newBed) {
                 $newBed->update(['status' => 'OCCUPIED']);
+            } else {
+                \App\Models\RegistrationRequest::create([
+                    'student_id' => $student->id,
+                    'branch_id' => $student->branch_id,
+                    'status' => 'PENDING',
+                ]);
             }
 
             return $student;
