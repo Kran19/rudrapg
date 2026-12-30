@@ -1113,7 +1113,7 @@ class SuperAdminController extends Controller
                 'bed_id' => $newBed?->id,
                 'full_name' => $validated['full_name'],
                 'phone' => $validated['phone'],
-                'email' => $validated['email'] ?? null,
+                'email' => !empty($validated['email']) ? $validated['email'] : ($validated['phone'] . '@student.rudrapg.in'),
                 'joining_date' => $joiningDate,
                 'aadhaar_number' => (string) ($validated['aadhaar_number'] ?? ''),
                 'pan_number' => $validated['pan_number'] ?? null,
