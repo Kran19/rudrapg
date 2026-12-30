@@ -2974,6 +2974,7 @@ class SubAdminController extends Controller
                 \App\Models\RegistrationRequest::create([
                     'student_id' => $student->id,
                     'branch_id' => $student->branch_id,
+                    'app_reference' => $student->app_reference,
                     'status' => 'PENDING',
                 ]);
             }
