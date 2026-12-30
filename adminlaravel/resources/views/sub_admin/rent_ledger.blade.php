@@ -408,7 +408,7 @@
         ]
     });
 
-    document.getElementById("rent-ledger-table").addEventListener("click", function(e) {
+    document.getElementById("rent-table").addEventListener("click", function(e) {
         var editBtn = e.target.closest('.edit-payment-btn');
         if (editBtn) {
             var id = editBtn.getAttribute('data-id');
