@@ -2933,10 +2933,6 @@ class SubAdminController extends Controller
                 'role' => 'STUDENT',
             ]);
 
-            do {
-                $regCode = 'REG-' . date('Y') . '-' . random_int(1000, 9999);
-            } while (Student::where('booking_reference', $regCode)->exists());
-
             $stayType = $validated['stay_type'] ?? 'MONTHLY';
             $dailyRate = (float) ($validated['daily_rate'] ?? 0);
             $monthlyRent = (float) ($validated['monthly_rent'] ?? ($newBed?->room?->rent_amount ?? 0));
@@ -2951,7 +2947,6 @@ class SubAdminController extends Controller
                 'branch_id' => (int) $validated['branch_id'],
                 'room_id' => $newBed?->room_id,
                 'bed_id' => $newBed?->id,
-                'booking_reference' => $regCode,
                 'full_name' => $validated['full_name'],
                 'phone' => $validated['phone'],
                 'email' => $validated['email'] ?? null,
@@ -2981,7 +2976,7 @@ class SubAdminController extends Controller
 
         return response()->json([
             'status' => 'success',
-            'message' => "Student {$student->full_name} ({$student->reg_code}) added successfully.",
+            'message' => "Student {$student->full_name} added successfully.",
         ]);
     }
 
