@@ -379,6 +379,8 @@
                 } else {
                     html += '<button type="button" class="bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold px-3 py-1.5 rounded-xl shadow-xs inline-flex items-center gap-1.5 transition-all cursor-pointer add-partial-btn shrink-0" title="Record another partial payment"><i class="fa-solid fa-plus"></i> Add Payment</button>';
                 }
+                html += '<button type="button" data-id="' + row.id + '" class="bg-amber-500 hover:bg-amber-600 text-slate-900 text-[11px] font-bold px-2.5 py-1.5 rounded-xl shadow-xs inline-flex items-center gap-1 transition-all cursor-pointer edit-payment-btn shrink-0" title="Edit Payment"><i class="fa-solid fa-pen-to-square"></i> Edit</button>';
+                html += '<button type="button" data-id="' + row.id + '" class="bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-xl shadow-xs inline-flex items-center gap-1 transition-all cursor-pointer delete-payment-btn shrink-0" title="Delete Payment"><i class="fa-solid fa-trash"></i> Delete</button>';
                 html += '</div>';
                 return html;
             }, cellClick: function(e, cell){
@@ -405,6 +407,92 @@
             }},
         ]
     });
+
+    document.getElementById("rent-ledger-table").addEventListener("click", function(e) {
+        var editBtn = e.target.closest('.edit-payment-btn');
+        if (editBtn) {
+            var id = editBtn.getAttribute('data-id');
+            var rowData = table.getData().find(function(r) { return String(r.id) === String(id); });
+            if (rowData) editRentPaymentModal(rowData);
+            return;
+        }
+        var delBtn = e.target.closest('.delete-payment-btn');
+        if (delBtn) {
+            deleteRentPayment(delBtn.getAttribute('data-id'));
+        }
+    });
+
+    function editRentPaymentModal(rowData) {
+        var currentAmt = parseFloat(String(rowData.amount_paid || rowData.amount || '0').replace(/[^0-9.]/g, '')) || 0;
+        Swal.fire({
+            title: 'Edit Payment Entry',
+            html:
+                '<div class="text-left space-y-3">' +
+                '  <div><label class="block text-xs font-bold mb-1">Amount Paid (₹)</label><input id="swal-pay-amt" type="number" step="0.01" min="0" value="' + currentAmt + '" class="w-full px-3 py-2 text-sm border rounded-lg"></div>' +
+                '  <div><label class="block text-xs font-bold mb-1">Payment Mode</label><select id="swal-pay-mode" class="w-full px-3 py-2 text-sm border rounded-lg"><option value="UPI"' + (rowData.payment_mode === 'UPI' ? ' selected' : '') + '>UPI</option><option value="CASH"' + (rowData.payment_mode === 'CASH' ? ' selected' : '') + '>CASH</option></select></div>' +
+                '  <div><label class="block text-xs font-bold mb-1">UTR / Reference</label><input id="swal-pay-utr" type="text" value="' + (rowData.utr && rowData.utr !== 'N/A' ? rowData.utr : '') + '" class="w-full px-3 py-2 text-sm border rounded-lg"></div>' +
+                '</div>',
+            showCancelButton: true,
+            confirmButtonText: 'Save Changes',
+            confirmButtonColor: '#2563eb',
+            preConfirm: () => ({
+                amount: document.getElementById('swal-pay-amt').value,
+                payment_mode: document.getElementById('swal-pay-mode').value,
+                utr_number: document.getElementById('swal-pay-utr').value
+            })
+        }).then((res) => {
+            if (!res.isConfirmed) return;
+            fetch('/sub-admin/rent-ledger/' + rowData.id + '/update', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content
+                },
+                body: JSON.stringify(res.value)
+            })
+            .then(r => r.json())
+            .then(d => {
+                if (d.status === 'success') {
+                    toastr.success(d.message || 'Payment updated.');
+                    setTimeout(() => window.location.reload(), 600);
+                } else {
+                    toastr.error(d.message || 'Failed to update payment.');
+                }
+            })
+            .catch(() => toastr.error('Server error updating payment.'));
+        });
+    }
+
+    function deleteRentPayment(id) {
+        Swal.fire({
+            title: 'Delete Payment Entry?',
+            text: 'This will remove the payment record and recalculate dues.',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#e11d48',
+            confirmButtonText: 'Yes, Delete'
+        }).then((res) => {
+            if (!res.isConfirmed) return;
+            fetch('/sub-admin/rent-ledger/' + id, {
+                method: 'DELETE',
+                headers: {
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content
+                }
+            })
+            .then(r => r.json())
+            .then(d => {
+                if (d.status === 'success') {
+                    toastr.success(d.message || 'Payment deleted.');
+                    setTimeout(() => window.location.reload(), 600);
+                } else {
+                    toastr.error(d.message || 'Failed to delete payment.');
+                }
+            })
+            .catch(() => toastr.error('Server error deleting payment.'));
+        });
+    }
 
     function verifyPayment(id) {
         Swal.fire({
