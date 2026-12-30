@@ -1099,7 +1099,7 @@ class SuperAdminController extends Controller
 
             do {
                 $regCode = 'REG-' . date('Y') . '-' . random_int(1000, 9999);
-            } while (Student::where('reg_code', $regCode)->exists());
+            } while (Student::where('booking_reference', $regCode)->exists());
 
             $stayType = $validated['stay_type'] ?? 'MONTHLY';
             $dailyRate = (float) ($validated['daily_rate'] ?? 0);
@@ -1115,7 +1115,7 @@ class SuperAdminController extends Controller
                 'branch_id' => (int) $validated['branch_id'],
                 'room_id' => $newBed?->room_id,
                 'bed_id' => $newBed?->id,
-                'reg_code' => $regCode,
+                'booking_reference' => $regCode,
                 'full_name' => $validated['full_name'],
                 'phone' => $validated['phone'],
                 'email' => $validated['email'] ?? null,
@@ -1127,10 +1127,8 @@ class SuperAdminController extends Controller
                 'emergency_contact' => $validated['emergency_contact'] ?? null,
                 'current_address' => $validated['current_address'] ?? null,
                 'initial_meter_reading' => (float) ($validated['initial_meter_reading'] ?? 0),
-                'monthly_rent' => $monthlyRent,
                 'stay_type' => $stayType,
                 'daily_rate' => $dailyRate,
-                'security_deposit' => $securityDeposit,
                 'rent_balance_due' => $rentBalanceDue,
                 'deposit_balance_due' => $securityDeposit,
                 'kyc_status' => $validated['kyc_status'] ?? 'APPROVED',
