@@ -1503,7 +1503,7 @@ class SubAdminController extends Controller
                 'amount' => $amount,
                 'total_due' => $totalDue,
                 'remaining_amount' => $remainingAmount,
-                'due_date' => $validated['due_date'],
+                'due_date' => $validated['due_date'] ?? $payment->due_date,
                 'payment_mode' => $validated['payment_mode'],
                 'status' => $finalStatus,
                 'paid_at' => in_array($finalStatus, ['VERIFIED', 'PAID', 'PARTIALLY_PAID']) ? ($payment->paid_at ?? now()) : null,
@@ -1511,7 +1511,7 @@ class SubAdminController extends Controller
 
             if ($payment->proof) {
                 $payment->proof->update([
-                    'utr_number' => $validated['utr'],
+                    'utr_number' => $validated['utr'] ?? $request->input('utr_number') ?? $payment->proof->utr_number,
                     'status' => in_array($finalStatus, ['VERIFIED', 'PAID', 'PARTIALLY_PAID']) ? 'VERIFIED' : 'PENDING',
                 ]);
             } else if ($validated['utr']) {
