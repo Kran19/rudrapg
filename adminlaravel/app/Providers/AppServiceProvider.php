@@ -23,6 +23,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        \App\Models\Student::observe(\App\Observers\StudentObserver::class);
+
         // Dual-keyed login rate limiters (throttle both by IP and by target account identifier)
         RateLimiter::for('web-login', function (Request $request) {
             $email = strtolower(trim((string) $request->input('email', '')));
