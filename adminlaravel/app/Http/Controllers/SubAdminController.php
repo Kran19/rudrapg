@@ -1514,10 +1514,10 @@ class SubAdminController extends Controller
                     'utr_number' => $validated['utr'] ?? $request->input('utr_number') ?? $payment->proof->utr_number,
                     'status' => in_array($finalStatus, ['VERIFIED', 'PAID', 'PARTIALLY_PAID']) ? 'VERIFIED' : 'PENDING',
                 ]);
-            } else if ($validated['utr']) {
+            } else if (!empty($validated['utr']) || $request->filled('utr_number')) {
                 PaymentProof::create([
                     'payment_id' => $payment->id,
-                    'utr_number' => $validated['utr'],
+                    'utr_number' => $validated['utr'] ?? $request->input('utr_number'),
                     'screenshot_path' => 'uploads/proofs/cash_receipt.png',
                     'status' => in_array($finalStatus, ['VERIFIED', 'PAID', 'PARTIALLY_PAID']) ? 'VERIFIED' : 'PENDING',
                     'verified_by' => in_array($finalStatus, ['VERIFIED', 'PAID', 'PARTIALLY_PAID']) ? Auth::id() : null,
