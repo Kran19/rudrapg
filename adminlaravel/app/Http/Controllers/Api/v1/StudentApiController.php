@@ -258,14 +258,9 @@ class StudentApiController extends Controller
             return response()->json(['status' => 'error', 'message' => 'Resident profile not found.'], 404);
         }
 
-        $complaints = \App\Models\Complaint::where(function ($query) use ($student) {
-            $query->where('student_id', $student->id);
-            if ($student->room_id) {
-                $query->orWhere('room_id', $student->room_id);
-            }
-        })
-        ->latest()
-        ->get();
+        $complaints = \App\Models\Complaint::where('student_id', $student->id)
+            ->latest()
+            ->get();
 
         return response()->json([
             'status' => 'success',
