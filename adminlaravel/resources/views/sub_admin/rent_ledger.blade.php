@@ -441,7 +441,7 @@
                 amount: document.getElementById('swal-pay-amt').value,
                 payment_mode: document.getElementById('swal-pay-mode').value,
                 status: document.getElementById('swal-pay-status').value,
-                utr_number: document.getElementById('swal-pay-utr').value
+                utr: document.getElementById('swal-pay-utr').value
             })
         }).then((res) => {
             if (!res.isConfirmed) return;
