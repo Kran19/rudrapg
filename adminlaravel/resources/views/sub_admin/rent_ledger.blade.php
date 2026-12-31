@@ -424,12 +424,14 @@
 
     function editRentPaymentModal(rowData) {
         var currentAmt = parseFloat(String(rowData.amount_paid || rowData.amount || '0').replace(/[^0-9.]/g, '')) || 0;
+        var curStatus = String(rowData.raw_status || 'VERIFIED').toUpperCase();
         Swal.fire({
             title: 'Edit Payment Entry',
             html:
                 '<div class="text-left space-y-3">' +
                 '  <div><label class="block text-xs font-bold mb-1">Amount Paid (₹)</label><input id="swal-pay-amt" type="number" step="0.01" min="0" value="' + currentAmt + '" class="w-full px-3 py-2 text-sm border rounded-lg"></div>' +
                 '  <div><label class="block text-xs font-bold mb-1">Payment Mode</label><select id="swal-pay-mode" class="w-full px-3 py-2 text-sm border rounded-lg"><option value="UPI"' + (rowData.payment_mode === 'UPI' ? ' selected' : '') + '>UPI</option><option value="CASH"' + (rowData.payment_mode === 'CASH' ? ' selected' : '') + '>CASH</option></select></div>' +
+                '  <div><label class="block text-xs font-bold mb-1">Status</label><select id="swal-pay-status" class="w-full px-3 py-2 text-sm border rounded-lg"><option value="VERIFIED"' + (curStatus === 'VERIFIED' || curStatus === 'PAID' ? ' selected' : '') + '>VERIFIED</option><option value="PENDING"' + (curStatus === 'PENDING' ? ' selected' : '') + '>PENDING</option><option value="REJECTED"' + (curStatus === 'REJECTED' ? ' selected' : '') + '>REJECTED</option></select></div>' +
                 '  <div><label class="block text-xs font-bold mb-1">UTR / Reference</label><input id="swal-pay-utr" type="text" value="' + (rowData.utr && rowData.utr !== 'N/A' ? rowData.utr : '') + '" class="w-full px-3 py-2 text-sm border rounded-lg"></div>' +
                 '</div>',
             showCancelButton: true,
@@ -438,6 +440,7 @@
             preConfirm: () => ({
                 amount: document.getElementById('swal-pay-amt').value,
                 payment_mode: document.getElementById('swal-pay-mode').value,
+                status: document.getElementById('swal-pay-status').value,
                 utr_number: document.getElementById('swal-pay-utr').value
             })
         }).then((res) => {
